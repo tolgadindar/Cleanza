@@ -1,3 +1,5 @@
+import '../routing/app_routes.dart';
+
 /// The page a tapped push notification opens.
 class PushTarget {
   const PushTarget(this.route, [this.argument]);
@@ -40,6 +42,13 @@ PushTarget? pushTargetOf(Map<String, dynamic> data) {
   if (jobId.isNotEmpty) return PushTarget('/job_detail', jobId);
   final chatId = read('chatId');
   if (chatId.isNotEmpty) return PushTarget('/chat_detail', chatId);
+  // "Yeni Üye Kaydı" goes to staff only; the page itself checks staff access.
+  final userId = read('userId');
+  if (read('type') == 'new_signup' &&
+      read('userType') == 'provider' &&
+      userId.isNotEmpty) {
+    return PushTarget(AppRoutes.crmProviderRoute, userId);
+  }
   final route = read('route');
   return broadcastTapRoutes.contains(route) ? PushTarget(route) : null;
 }

@@ -408,6 +408,16 @@ class UserModel {
     return tier == ProviderTier.applicant;
   }
 
+  /// Signed up as an usta by e-mail or Google and has not sent the category
+  /// and city form yet: `providerStatus` is written only with that form, so
+  /// the account is in no approval list.
+  bool get isUnfinishedProviderSignup =>
+      isProviderRole &&
+      (providerStatus ?? '').trim().isEmpty &&
+      !isApprovedProvider &&
+      parseBool(isTestAccount) != true &&
+      parseBool(isTestData) != true;
+
   bool get isProviderActive {
     if (providerStatus == 'suspended' || providerStatus == 'rejected') {
       return false;

@@ -2765,6 +2765,23 @@ class FirestoreService {
         });
   }
 
+  /// Ustas who opened an account but have not finished signing up, newest
+  /// first. Firestore cannot ask for a missing `providerStatus`, so this reads
+  /// the newest accounts and filters them here.
+  Stream<List<UserModel>> getUnfinishedProviderSignups() {
+    return _firestore
+        .collection('users')
+        .orderBy('createdAt', descending: true)
+        .limit(200)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => UserModel.fromMap({...doc.data(), 'uid': doc.id}))
+              .where((user) => user.isUnfinishedProviderSignup)
+              .toList(),
+        );
+  }
+
   /// Usta accounts with at least one uploaded document staff have not reviewed
   /// yet (`verificationDocuments.{type}.status == 'pending'`), whatever the
   /// account status is: an approved usta uploads documents too.

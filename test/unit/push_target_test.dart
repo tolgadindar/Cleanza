@@ -32,6 +32,23 @@ void main() {
       expect(pushTargetOf({'jobId': ' '}), isNull);
       expect(pushTargetOf(const {}), isNull);
     });
+
+    test('"Yeni Üye Kaydı" opens the new usta, nothing for a customer', () {
+      Map<String, dynamic> signup(String type, [String uid = 'u1']) => {
+        'type': 'new_signup',
+        'userId': uid,
+        'userType': type,
+      };
+      expect(pushTargetOf(signup('provider')), const PushTarget('/crm/provider', 'u1'));
+      expect(pushTargetOf(signup('customer')), isNull);
+      expect(pushTargetOf(signup('provider', ' ')), isNull);
+      expect(pushTargetOf({'type': 'welcome', 'userId': 'u1', 'userType': 'provider'}), isNull);
+      final main = _src('lib/main.dart');
+      final route = main.indexOf('case AppRoutes.crmProviderRoute:');
+      expect(route, greaterThan(0));
+      // Only staff get past this gate.
+      expect(main.substring(route, route + 600), contains('CrmAccessGate('));
+    });
   });
 
   test('a chat id becomes the other person, also when a user id has "_"', () {

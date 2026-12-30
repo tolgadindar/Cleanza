@@ -38,6 +38,8 @@ import 'firebase_options.dart';
 import 'l10n/app_localizations.dart';
 import 'screens/app_startup_router.dart';
 import 'screens/crm/crm_access_denied_panel.dart';
+import 'screens/crm/crm_access_gate.dart';
+import 'screens/crm/crm_provider_360_screen.dart';
 import 'models/message_model.dart';
 import 'screens/chat_detail_screen.dart';
 import 'screens/force_update_screen.dart';
@@ -366,6 +368,20 @@ class _CleanzaAppState extends State<CleanzaApp> {
       case AppRoutes.crmProviderReviewRoute:
       case AppRoutes.adminProviderReviewRoute:
         return _authGuardRoute(normalized);
+      case AppRoutes.crmProviderRoute:
+        final crmProviderId = settings.arguments;
+        if (crmProviderId is! String || crmProviderId.isEmpty) {
+          return _authGuardRoute(AppRoutes.crmDashboardRoute);
+        }
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => CrmAccessGate(
+            builder: (context, staff) => CrmProvider360Screen(
+              staff: staff,
+              providerId: crmProviderId,
+            ),
+          ),
+        );
       // Ürün + montaj pazaryeri (Faz A: İzmir, avize).
       case '/products':
         return MaterialPageRoute<void>(

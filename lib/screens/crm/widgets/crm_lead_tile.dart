@@ -22,6 +22,13 @@ class CrmLeadTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Each action is its own accessibility node. Without this the status chip's
+    // tap merges into the whole row, so with accessibility on (web: a DOM
+    // click on the row's text) the row marked someone "Arandı" (30 Dec 2026).
+    final actions = [
+      for (final action in this.actions)
+        Semantics(container: true, child: action),
+    ];
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= _sideBySideWidth;

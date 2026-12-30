@@ -135,6 +135,18 @@ final pendingProviderApplicationsProvider = StreamProvider<List<UserModel>>((
   return firestoreService.getPendingProviderApplications();
 });
 
+/// Ustas who signed up but have not picked a category and city yet; they are
+/// not "pending" and would otherwise be seen in no usta list.
+final unfinishedProviderSignupsProvider = StreamProvider<List<UserModel>>((
+  ref,
+) {
+  final staff = ref.watch(currentStaffProvider).valueOrNull;
+  if (staff == null || !staff.canAccessCrm) {
+    return const Stream.empty();
+  }
+  return ref.watch(firestoreServiceProvider).getUnfinishedProviderSignups();
+});
+
 /// Ustas with documents waiting for review (Gelen Kutusu, menu badge, Kontrol
 /// Paneli card). Same people the "Usta Belge Onayı" screen lists as pending.
 final pendingProviderDocumentsProvider =

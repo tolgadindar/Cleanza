@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/services/provider_onboarding_guide.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/time/turkish_relative_time.dart';
 import '../../features/auth/controller/firestore_provider.dart';
 import '../../models/staff_model.dart';
 import '../../models/user_model.dart';
@@ -98,6 +99,8 @@ class CrmProvidersSection extends ConsumerWidget {
     final pendingAsync = ref.watch(pendingProviderApplicationsProvider);
     final activeAsync = ref.watch(adminLiveProvidersProvider);
     final quickLeadsAsync = ref.watch(providerQuickLeadsProvider);
+    final unfinishedAsync = ref.watch(unfinishedProviderSignupsProvider);
+    final unfinished = unfinishedAsync.valueOrNull ?? const <UserModel>[];
 
     return RefreshIndicator(
       color: AppTheme.accentMustard,
@@ -105,6 +108,7 @@ class CrmProvidersSection extends ConsumerWidget {
         ref.invalidate(pendingProviderApplicationsProvider);
         ref.invalidate(adminLiveProvidersProvider);
         ref.invalidate(providerQuickLeadsProvider);
+        ref.invalidate(unfinishedProviderSignupsProvider);
       },
       child: ListView(
         padding: const EdgeInsets.all(16),
@@ -124,6 +128,32 @@ class CrmProvidersSection extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
+          // Above the long ad list: these people are in no other usta list.
+          if (unfinishedAsync.hasError) ...[
+            CrmQueryErrorCard(
+              queryName: 'Kaydını bitirmeyen ustalar',
+              error: unfinishedAsync.error!,
+              onRetry: () => ref.invalidate(unfinishedProviderSignupsProvider),
+            ),
+            const SizedBox(height: 16),
+          ] else if (unfinished.isNotEmpty) ...[
+            CrmSectionCard(
+              title: 'Kaydını bitirmeyen ustalar (${unfinished.length})',
+              subtitle:
+                  'Hesap açtılar ama hizmet kategorisi ve şehir seçmediler. '
+                  'Seçince "Bekleyen başvurular"a geçerler.',
+              child: Material(
+                type: MaterialType.transparency,
+                child: Column(
+                  children: unfinished
+                      .take(20)
+                      .map((p) => _unfinishedTile(context, p))
+                      .toList(),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           CrmSectionCard(
             title: 'Hızlı Başvurular (Reklam)',
             subtitle:
@@ -339,6 +369,40 @@ class CrmProvidersSection extends ConsumerWidget {
           onPressed: () => _deleteQuickLead(context, id),
         ),
       ],
+    );
+  }
+
+  Widget _unfinishedTile(BuildContext context, UserModel provider) {
+    final name = (provider.displayName ?? '').trim();
+    final phone = (provider.phoneNumber ?? '').trim();
+    return ListTile(
+      key: ValueKey('unfinished_provider_${provider.uid}'),
+      contentPadding: EdgeInsets.zero,
+      title: Text(
+        name.isEmpty ? 'İsimsiz usta' : name,
+        style: TextStyle(
+          color: AppTheme.textCream,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      subtitle: Text(
+        '${phone.isEmpty ? provider.email : phone}  •  '
+        '${TurkishRelativeTime.format(provider.createdAt)}',
+        style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
+      ),
+      trailing: const CrmStatusChip(
+        label: 'Kaydını bitirmedi',
+        color: Colors.orange,
+      ),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CrmProvider360Screen(
+            staff: staff,
+            providerId: provider.uid,
+            initialName: name.isEmpty ? null : name,
+          ),
+        ),
+      ),
     );
   }
 

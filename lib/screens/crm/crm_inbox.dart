@@ -17,6 +17,7 @@ enum CrmInboxKind {
   productOrder,
   providerLead,
   providerApplication,
+  providerUnfinished,
   providerDocument,
   providerFinance,
   phoneCall,
@@ -41,6 +42,7 @@ extension CrmInboxKindX on CrmInboxKind {
     CrmInboxKind.productOrder => 'Ürün siparişi',
     CrmInboxKind.providerLead => 'Usta başvurusu',
     CrmInboxKind.providerApplication => 'Usta onay bekliyor',
+    CrmInboxKind.providerUnfinished => 'Kaydını bitirmedi',
     CrmInboxKind.providerDocument => 'Usta belgesi',
     CrmInboxKind.providerFinance => 'Usta ödeme bilgisi',
     CrmInboxKind.phoneCall => 'Telefon',
@@ -53,6 +55,7 @@ extension CrmInboxKindX on CrmInboxKind {
     CrmInboxKind.productOrder => CrmInboxGroup.customer,
     CrmInboxKind.providerLead ||
     CrmInboxKind.providerApplication ||
+    CrmInboxKind.providerUnfinished ||
     CrmInboxKind.providerDocument ||
     CrmInboxKind.providerFinance => CrmInboxGroup.provider,
     CrmInboxKind.phoneCall => CrmInboxGroup.phone,
@@ -66,7 +69,8 @@ extension CrmInboxKindX on CrmInboxKind {
     CrmInboxKind.job => CrmSection.jobs,
     CrmInboxKind.productOrder => CrmSection.products,
     CrmInboxKind.providerLead ||
-    CrmInboxKind.providerApplication => CrmSection.providers,
+    CrmInboxKind.providerApplication ||
+    CrmInboxKind.providerUnfinished => CrmSection.providers,
     CrmInboxKind.providerDocument => CrmSection.providerCapabilityReview,
     CrmInboxKind.providerFinance => CrmSection.expenseVouchers,
     CrmInboxKind.phoneCall ||
@@ -152,6 +156,21 @@ List<CrmInboxItem> crmInboxProviderApplications(List<UserModel> pending) => [
           ? 'İsimsiz usta'
           : user.displayName!.trim(),
       detail: 'Hesap açtı, onay bekliyor',
+      phone: (user.phoneNumber ?? '').trim(),
+      createdAt: user.createdAt,
+    ),
+];
+
+/// Usta accounts whose owner has not picked a category and city yet.
+List<CrmInboxItem> crmInboxUnfinishedProviders(List<UserModel> users) => [
+  for (final user in users)
+    CrmInboxItem(
+      kind: CrmInboxKind.providerUnfinished,
+      id: user.uid,
+      title: (user.displayName ?? '').trim().isEmpty
+          ? 'İsimsiz usta'
+          : user.displayName!.trim(),
+      detail: 'Hesap açtı, kategori ve şehir seçmedi',
       phone: (user.phoneNumber ?? '').trim(),
       createdAt: user.createdAt,
     ),
