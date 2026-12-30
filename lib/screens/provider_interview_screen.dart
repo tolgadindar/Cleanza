@@ -18,6 +18,7 @@ import '../core/trust/trust_validation.dart';
 import '../models/user_model.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../features/auth/controller/auth_provider.dart';
+import '../widgets/common/use_my_location_button.dart';
 import 'provider_home_screen.dart';
 import '../widgets/phone_verification_gate.dart';
 import '../core/routing/app_mode_navigation.dart';
@@ -801,11 +802,14 @@ class _ProviderInterviewScreenState
         ),
         onChanged: (val) {
           if (val == null) return;
-          setState(() {
-            _serviceCity = val;
-            final validDistricts = TurkishCities.districtsForCity(val).toSet();
-            _selectedDistricts.removeWhere((d) => !validDistricts.contains(d));
-          });
+          setState(() => _changeCity(val));
+        },
+      ),
+      SizedBox(height: 8.h),
+      UseMyLocationButton(
+        onAccepted: (city, district) {
+          setState(() => _changeCity(city));
+          _toggleDistrict(district, true);
         },
       ),
       SizedBox(height: 20.h),
@@ -932,6 +936,12 @@ class _ProviderInterviewScreenState
         onChanged: (v) => setState(() => _acceptsScheduledJobs = v),
       ),
     ];
+  }
+
+  void _changeCity(String city) {
+    _serviceCity = city;
+    final validDistricts = TurkishCities.districtsForCity(city).toSet();
+    _selectedDistricts.removeWhere((d) => !validDistricts.contains(d));
   }
 
   void _toggleDistrict(String district, bool select) {

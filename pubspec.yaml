@@ -199,6 +199,7 @@ flutter:
     - assets/images/subcategories/temizlik/ofis-temizligi-v1.jpg
     - assets/images/subcategories/temizlik/tasinma-oncesi-sonrasi-temizlik-v1.jpg
     - assets/data/tr_localities.json
+    - assets/data/tr_district_areas.json
     - env.dev
     - env.prod
 
