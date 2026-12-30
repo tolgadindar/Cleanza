@@ -531,6 +531,8 @@ class JobVisibilityService {
       browse.outsideOwnArea = true;
     }
 
+    final travelling = ProviderJobMatchHelpers.isInTravelCity(effective, job);
+
     // Merkezi yetkilendirme (capability / çatışma / ekip paketi).
     final authDecision = ProviderAuthorizationService.evaluate(
       request: ProviderAuthContextFactory.requestFromJob(
@@ -539,6 +541,7 @@ class JobVisibilityService {
       ),
       context: ProviderAuthContextFactory.fromUser(
         effective,
+        ignoreServiceArea: travelling,
         discoveryConflictUserIds: [
           if (job.discoveryOperatorId != null) job.discoveryOperatorId!,
           if (job.assignedDiscoveryOperatorId != null)
@@ -624,7 +627,7 @@ class JobVisibilityService {
       if (!hit) return 'super_test_category_filter';
     }
 
-    if (!SuperTestGate.isEligibleUser(effective)) {
+    if (!travelling && !SuperTestGate.isEligibleUser(effective)) {
       if (!ProviderJobMatchHelpers.hasServiceAreaConfigured(effective)) {
         if (browse == null) return 'service_area_missing';
         browse.outsideOwnArea = true;
@@ -643,8 +646,10 @@ class JobVisibilityService {
       return 'scheduled_jobs_locked';
     }
 
-    // Browse mode: out-of-area jobs are only listed within the usta's city.
+    // Browse mode: out-of-area jobs are only listed within the usta's city
+    // (the one they travel in included).
     if (browse != null &&
+        !travelling &&
         browse.outsideOwnArea &&
         !_cityMatchesDiscovery(effective, job)) {
       return 'wrong_city';

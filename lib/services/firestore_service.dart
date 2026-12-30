@@ -2559,6 +2559,17 @@ class FirestoreService {
     }
   }
 
+  /// Opens [city] for bids for [UserModel.travelCityDays] days; null closes it.
+  /// Only the province name is saved, never the position.
+  Future<void> setProviderTravelCity(String uid, String? city) {
+    return _firestore.collection('users').doc(uid).update({
+      'travelCity': city ?? FieldValue.delete(),
+      'travelCityAt': city == null
+          ? FieldValue.delete()
+          : FieldValue.serverTimestamp(),
+    });
+  }
+
   Future<void> markPhoneVerified({
     required String uid,
     required String phoneNumber,

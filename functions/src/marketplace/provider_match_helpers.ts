@@ -261,6 +261,36 @@ export function providerCoversLocation(
   return false;
 }
 
+/** Same rule in the app: UserModel.travelCityDays / activeTravelCity. */
+export const TRAVEL_CITY_DAYS = 7;
+
+/**
+ * The province an usta has opened for bids while away from home
+ * (`travelCity`, `travelCityAt`: written by the usta, province name only), or
+ * null. It widens the place alone: approval, category, documents and every
+ * other gate stay. Not part of providerCoversLocation, because that also
+ * decides whether customers of a place can order there at all.
+ */
+export function activeTravelCity(provider: ProviderUserDoc, now = Date.now()): string | null {
+  const city = canonicalProvince(provider.travelCity);
+  const at = (provider.travelCityAt as { toMillis?: () => number } | undefined)?.toMillis?.();
+  if (!city || typeof at !== 'number') return null;
+  // A time ahead of the server clock (beyond a small drift) would never end.
+  if (at > now + 5 * 60_000 || now >= at + TRAVEL_CITY_DAYS * 86_400_000) return null;
+  return city;
+}
+
+/** Service area or travel province: where this usta may bid now. */
+export function providerMayWorkAt(
+  provider: ProviderUserDoc,
+  location: LocationParts,
+  now = Date.now(),
+): boolean {
+  if (providerCoversLocation(provider, location)) return true;
+  const travelCity = activeTravelCity(provider, now);
+  return travelCity !== null && normalizeTr(travelCity) === normalizeTr(location.city);
+}
+
 export function isApprovedProviderDoc(data: ProviderUserDoc): boolean {
   const status = String(data.providerStatus ?? data.status ?? '').trim().toLowerCase();
   if (status === 'rejected' || status === 'suspended') return false;

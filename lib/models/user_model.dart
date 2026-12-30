@@ -128,6 +128,11 @@ class UserModel {
   final List<String>? legacyServiceTypes;
   final List<String>? legacyApprovedDistricts;
   final List<String>? legacyDistricts;
+
+  /// Province an usta works in while away from home, and since when. Read it
+  /// through [activeTravelCity]. Not in [toMap]: a profile save must not touch it.
+  final String? travelCity;
+  final DateTime? travelCityAt;
   final List<String>? legacyCities;
   final String? primaryCategory;
   final int? experienceYears;
@@ -267,6 +272,8 @@ class UserModel {
     this.legacyServiceTypes,
     this.legacyApprovedDistricts,
     this.legacyDistricts,
+    this.travelCity,
+    this.travelCityAt,
     this.legacyCities,
     this.primaryCategory,
     this.experienceYears,
@@ -797,6 +804,21 @@ class UserModel {
   }
 
   // Firestore'dan veri okurken kullanılır (fromMap)
+  /// Days a travel province stays open; the server applies the same rule
+  /// (`TRAVEL_CITY_DAYS` in functions/src/marketplace/provider_match_helpers.ts).
+  static const travelCityDays = 7;
+
+  DateTime? get travelCityUntil =>
+      travelCityAt?.add(const Duration(days: travelCityDays));
+
+  /// The province this usta may also bid in now, or null.
+  String? get activeTravelCity {
+    final city = travelCity?.trim() ?? '';
+    final until = travelCityUntil;
+    if (city.isEmpty || until == null) return null;
+    return DateTime.now().isBefore(until) ? city : null;
+  }
+
   factory UserModel.fromMap(Map<String, dynamic> map) {
     final userType = map['userType'] ?? 'customer';
     final roles = map['roles'] != null ? List<String>.from(map['roles']) : null;
@@ -857,6 +879,10 @@ class UserModel {
       legacyServiceTypes: _stringListFrom(map['serviceTypes']),
       legacyApprovedDistricts: _stringListFrom(map['approvedDistricts']),
       legacyDistricts: _stringListFrom(map['districts']),
+      travelCity: map['travelCity'] is String
+          ? map['travelCity'] as String
+          : null,
+      travelCityAt: firestoreTimestampToDate(map['travelCityAt']),
       legacyCities: _stringListFrom(map['cities']),
       subSkills: map['subSkills'] != null
           ? List<String>.from(map['subSkills'])
@@ -1198,6 +1224,8 @@ class UserModel {
     List<String>? legacyServiceTypes,
     List<String>? legacyApprovedDistricts,
     List<String>? legacyDistricts,
+    String? travelCity,
+    DateTime? travelCityAt,
     List<String>? legacyCities,
     bool? canReceiveEmergencyJobs,
     bool? canReceiveScheduledJobs,
@@ -1346,6 +1374,8 @@ class UserModel {
       legacyApprovedDistricts:
           legacyApprovedDistricts ?? this.legacyApprovedDistricts,
       legacyDistricts: legacyDistricts ?? this.legacyDistricts,
+      travelCity: travelCity ?? this.travelCity,
+      travelCityAt: travelCityAt ?? this.travelCityAt,
       legacyCities: legacyCities ?? this.legacyCities,
       primaryCategory: primaryCategory ?? this.primaryCategory,
       experienceYears: experienceYears ?? this.experienceYears,

@@ -88,3 +88,25 @@ const provider_match_helpers_1 = require("./provider_match_helpers");
     strict_1.default.equal((0, provider_match_helpers_1.providerHasAnyCategory)({ uid: 'h' }, ['elektrik']), false);
     strict_1.default.equal((0, provider_match_helpers_1.providerHasAnyCategory)({ uid: 'i', primaryCategory: 'Elektrik' }, []), false);
 });
+(0, node_test_1.default)('travel province: opens one province for 7 days and nothing else', () => {
+    const now = 1800000000000;
+    const day = 86400000;
+    const usta = (at, travelCity = 'Ankara') => ({
+        uid: 'p1',
+        serviceCity: 'İzmir',
+        travelCity,
+        travelCityAt: { toMillis: () => at },
+    });
+    const ankara = { city: 'Ankara', district: 'Çankaya' };
+    strict_1.default.equal((0, provider_match_helpers_1.providerMayWorkAt)({ uid: 'p1', serviceCity: 'İzmir' }, ankara, now), false);
+    strict_1.default.equal((0, provider_match_helpers_1.providerMayWorkAt)(usta(now - day), ankara, now), true);
+    strict_1.default.equal((0, provider_match_helpers_1.providerMayWorkAt)(usta(now - day), { city: 'İzmir', district: 'Konak' }, now), true);
+    strict_1.default.equal((0, provider_match_helpers_1.providerMayWorkAt)(usta(now - day), { city: 'İstanbul', district: 'Kadıköy' }, now), false);
+    // Over, written ahead of time, or not a province.
+    strict_1.default.equal((0, provider_match_helpers_1.activeTravelCity)(usta(now - 7 * day), now), null);
+    strict_1.default.equal((0, provider_match_helpers_1.activeTravelCity)(usta(now + day), now), null);
+    strict_1.default.equal((0, provider_match_helpers_1.activeTravelCity)(usta(now, 'Her yer'), now), null);
+    strict_1.default.equal((0, provider_match_helpers_1.activeTravelCity)({ uid: 'p1', travelCity: 'Ankara' }, now), null);
+    // Customers of Ankara do not get a service because an usta is visiting.
+    strict_1.default.equal((0, provider_match_helpers_1.providerCoversLocation)(usta(now - day), ankara), false);
+});

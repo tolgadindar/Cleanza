@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isActiveProvider, isEligibleNormalProvider, providerCoversLocation, providerHasAnyCategory } from './provider_match_helpers';
+import { activeTravelCity, isActiveProvider, isEligibleNormalProvider, providerCoversLocation, providerHasAnyCategory, providerMayWorkAt } from './provider_match_helpers';
 
 test('isActiveProvider: an approved provider that never set isActive stays active (regression: live provider-not-approved false rejection)', () => {
   // Reproduces the exact production diagnostic: providerStatus='approved',
@@ -99,4 +99,27 @@ test('providerHasAnyCategory: exact only — no substring spill-over, empty filt
   assert.equal(providerHasAnyCategory({ uid: 'g', primaryCategory: 'Boya/Badana' }, ['elektrik']), false);
   assert.equal(providerHasAnyCategory({ uid: 'h' }, ['elektrik']), false);
   assert.equal(providerHasAnyCategory({ uid: 'i', primaryCategory: 'Elektrik' }, []), false);
+});
+
+test('travel province: opens one province for 7 days and nothing else', () => {
+  const now = 1_800_000_000_000;
+  const day = 86_400_000;
+  const usta = (at: number, travelCity: unknown = 'Ankara') => ({
+    uid: 'p1',
+    serviceCity: 'İzmir',
+    travelCity,
+    travelCityAt: { toMillis: () => at },
+  });
+  const ankara = { city: 'Ankara', district: 'Çankaya' };
+  assert.equal(providerMayWorkAt({ uid: 'p1', serviceCity: 'İzmir' }, ankara, now), false);
+  assert.equal(providerMayWorkAt(usta(now - day), ankara, now), true);
+  assert.equal(providerMayWorkAt(usta(now - day), { city: 'İzmir', district: 'Konak' }, now), true);
+  assert.equal(providerMayWorkAt(usta(now - day), { city: 'İstanbul', district: 'Kadıköy' }, now), false);
+  // Over, written ahead of time, or not a province.
+  assert.equal(activeTravelCity(usta(now - 7 * day), now), null);
+  assert.equal(activeTravelCity(usta(now + day), now), null);
+  assert.equal(activeTravelCity(usta(now, 'Her yer'), now), null);
+  assert.equal(activeTravelCity({ uid: 'p1', travelCity: 'Ankara' }, now), null);
+  // Customers of Ankara do not get a service because an usta is visiting.
+  assert.equal(providerCoversLocation(usta(now - day), ankara), false);
 });

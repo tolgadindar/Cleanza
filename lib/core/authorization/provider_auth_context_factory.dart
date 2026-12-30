@@ -81,6 +81,8 @@ class ProviderAuthContextFactory {
     List<String>? emergencyServiceIds,
     bool isFinancialTeamBeneficiaryOfDiscovery = false,
     PestControlVerification? pestControlVerification,
+    /// The usta has opened the province of the job while travelling.
+    bool ignoreServiceArea = false,
   }) {
     final serviceIds = _list(user.serviceIds);
     // Legacy profiles often store trades only on serviceCategories.
@@ -125,8 +127,10 @@ class ProviderAuthContextFactory {
       activeJobId: user.activeJobId,
       serviceIds: serviceIds,
       categoryIds: categoryIds,
-      city: resolvedCity,
-      districts: (user.serviceDistricts ?? const <String>[]).isNotEmpty
+      city: ignoreServiceArea ? null : resolvedCity,
+      districts: ignoreServiceArea
+          ? const []
+          : (user.serviceDistricts ?? const <String>[]).isNotEmpty
           ? user.serviceDistricts!
           : (user.district != null && user.district!.isNotEmpty
                 ? [user.district!]

@@ -397,6 +397,13 @@ test('an approved usta can correct the name; the old names stay on the server', 
   await assertFails(setDoc(doc(env.authenticatedContext(UID).firestore(), 'userNameChanges', 'a'), { runId: 'x' }));
 });
 
+test('an approved usta can open and close a travel province, not change the service area', async () => {
+  await seed({ ...APPROVED, serviceCity: 'İzmir' });
+  await assertSucceeds(updateDoc(own(), { travelCity: 'Ankara', travelCityAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(own(), { travelCity: deleteField(), travelCityAt: deleteField() }));
+  await assertFails(updateDoc(own(), { serviceCity: 'Ankara' }));
+});
+
 test('staff reviewer can still approve', async () => {
   await seed(PENDING);
   await seed({ isActive: true, employmentStatus: 'active', role: 'admin' }, ['staff', 'staff1']);

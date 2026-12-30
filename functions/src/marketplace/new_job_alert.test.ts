@@ -39,12 +39,13 @@ describe('new job alert', () => {
       usta('uygun'),
       usta('boyaci', { serviceCategories: ['Boya/Badana'] }),
       usta('ankara', { city: 'Ankara' }),
+      usta('gezen', { city: 'Ankara', travelCity: 'İzmir', travelCityAt: { toMillis: () => Date.now() - 1000 } }),
       usta('bekleyen', { providerStatus: 'pending_review', isProviderApproved: false }),
       usta('durdurulan', { isActive: false }),
       usta('deneme', { isTestAccount: true }),
       usta('musteri'),
     ];
-    assert.deepEqual(told(job(), all), ['uygun']);
+    assert.deepEqual(told(job(), all), ['uygun', 'gezen']);
   });
 
   it('stays silent for test jobs, Cleanza Halletsin, product orders, company jobs and jobs that are not open', () => {

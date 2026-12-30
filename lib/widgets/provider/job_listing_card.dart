@@ -24,6 +24,7 @@ class JobListingCard extends ConsumerWidget {
     this.viewerUid,
     this.ownArea,
     this.bidLocked = false,
+    this.distanceLabel,
   });
 
   final JobCard job;
@@ -40,6 +41,9 @@ class JobListingCard extends ConsumerWidget {
   /// Registered-but-unapproved usta (2026-10-03): the job is shown so the feed
   /// is alive, but the bid button is replaced by a locked "Onay bekleniyor".
   final bool bidLocked;
+
+  /// How far the job's district is, while "Yakınımdaki İşler" is on.
+  final String? distanceLabel;
 
   static const Color ownAreaOrange = Color(0xFFFF8A00);
 
@@ -192,6 +196,7 @@ class JobListingCard extends ConsumerWidget {
           children: [
             if (ownArea == true) _ownAreaChip(),
             if (location.isNotEmpty) _chip(location),
+            if (distanceLabel != null) _chip(distanceLabel!),
             if (dateLabel != null) _chip(dateLabel),
             if (timeLabel != null) _chip(timeLabel),
             _chip(statusLabel),

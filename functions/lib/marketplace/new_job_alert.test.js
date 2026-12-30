@@ -40,12 +40,13 @@ const told = (j, providers) => (0, new_job_alert_1.providersToAlert)(j, provider
             usta('uygun'),
             usta('boyaci', { serviceCategories: ['Boya/Badana'] }),
             usta('ankara', { city: 'Ankara' }),
+            usta('gezen', { city: 'Ankara', travelCity: 'İzmir', travelCityAt: { toMillis: () => Date.now() - 1000 } }),
             usta('bekleyen', { providerStatus: 'pending_review', isProviderApproved: false }),
             usta('durdurulan', { isActive: false }),
             usta('deneme', { isTestAccount: true }),
             usta('musteri'),
         ];
-        strict_1.default.deepEqual(told(job(), all), ['uygun']);
+        strict_1.default.deepEqual(told(job(), all), ['uygun', 'gezen']);
     });
     (0, node_test_1.it)('stays silent for test jobs, Cleanza Halletsin, product orders, company jobs and jobs that are not open', () => {
         for (const over of [

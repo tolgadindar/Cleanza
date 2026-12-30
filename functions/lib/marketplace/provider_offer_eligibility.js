@@ -60,7 +60,7 @@ async function assertProviderCanSubmitOffer(input) {
     if (!(0, provider_match_helpers_1.providerServesCategory)(provider, job)) {
         throw new https_1.HttpsError('failed-precondition', 'Bu iş, kayıtlı hizmet kategorilerinizin dışında.', { code: 'category-not-authorized' });
     }
-    if (!(0, provider_match_helpers_1.providerCoversLocation)(provider, {
+    if (!(0, provider_match_helpers_1.providerMayWorkAt)(provider, {
         city: text(job.city),
         district: text(job.district),
         neighborhood: text(job.neighborhood),
