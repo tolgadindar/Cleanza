@@ -228,6 +228,26 @@ class JobIntakeState {
     }
   }
 
+  /// Where the form opens when the service is already picked. A question step
+  /// is passed over only when it has been answered: the home page knows the
+  /// service but asks nothing, and a skipped required question made the last
+  /// step refuse the whole request.
+  int firstStepAfterKnownAnswers() {
+    final index = steps.indexWhere((step) {
+      switch (step.kind) {
+        case WizardStepKind.category:
+          return false;
+        case WizardStepKind.serviceType:
+          return validateStep(step) != null;
+        case WizardStepKind.detailsChunk:
+          return answers.isEmpty || validateStep(step) != null;
+        default:
+          return true;
+      }
+    });
+    return index < 0 ? 0 : index;
+  }
+
   String? validateAllStepsExceptSummary() {
     for (final step in steps) {
       if (step.kind == WizardStepKind.summary) continue;

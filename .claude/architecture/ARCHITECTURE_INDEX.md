@@ -43,7 +43,7 @@ Always-loaded summary. This file is canonical-paths-and-ownership only — no ex
 | Firebase initialization | `lib/main.dart` (`Firebase.initializeApp`) |
 | App Check | `lib/core/firebase/app_check_bootstrap.dart`, `app_check_config.dart`, debug stubs; `functions/src/security/app_check_policy.ts` |
 | Auth + role resolution | `lib/core/routing/auth_route_guard.dart` (gate), `lib/features/auth/controller/auth_provider.dart` (state), `lib/core/roles/role_resolution_service.dart` (role); backend claim sync `syncAdminClaims` |
-| Customer job intake state | `lib/features/job_create/job_intake_state.dart`, `job_intake_flow.dart` (watch for the `lib/screens/create_request_screen.dart` overlap) |
+| Customer job intake state | `lib/features/job_create/job_intake_state.dart`, `job_intake_flow.dart` (watch for the `lib/screens/create_request_screen.dart` overlap). A service picked before the form opens skips only answered steps (`JobIntakeState.firstStepAfterKnownAnswers`) |
 | Transition guard (status transitions) | `functions/src/marketplace/customer_job_cancellation.ts` (`CUSTOMER_CANCELLABLE`/`CUSTOMER_CANCEL_REVIEW`), client mirror `lib/core/marketplace/customer_cancellation_policy.dart` — must stay in sync |
 | Service routing | `lib/core/services/service_routing_engine.dart` (client), `functions/src/marketplace/resolve_service_availability.ts` (backend) |
 | Title resolution | `lib/core/marketplace/project_title_resolver.dart` |

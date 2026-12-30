@@ -474,6 +474,7 @@ async function handleCreateCustomerJobRequest(request) {
             action: isEmergency ? 'emergency_job' : 'normal_job',
             environment: sandbox.sandboxEnvironment,
             testRunId: sandbox.sandboxTestRunId,
+            sandboxReadsLiveMarket: true,
         });
         marketCategoryOverrides = marketResult.categoryOverrides;
     }

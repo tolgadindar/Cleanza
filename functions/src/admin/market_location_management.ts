@@ -99,11 +99,30 @@ async function loadMarketDoc(id: string): Promise<MarketLocationSettings | null>
   return parseMarketLocationDoc(snap.id, snap.data() as Json);
 }
 
+/**
+ * A place has one document id, so a province with live settings can never also
+ * have test settings: every test customer saw it as closed. With
+ * `sandboxReadsLiveMarket` a test request follows the live opening of the place
+ * (read only; the job itself stays marked as test data). A live request never
+ * sees test settings.
+ */
+export function marketDocForEnvironment(
+  doc: MarketLocationSettings | null,
+  params: { environment: 'sandbox' | 'live'; testRunId?: string; sandboxReadsLiveMarket?: boolean },
+): MarketLocationSettings | null {
+  if (!doc) return null;
+  if (params.environment === 'live') return doc.isTestData ? null : doc;
+  if (!doc.isTestData) return params.sandboxReadsLiveMarket ? doc : null;
+  if (params.testRunId && doc.testRunId && doc.testRunId !== params.testRunId) return null;
+  return doc;
+}
+
 async function resolveMarketContext(params: {
   city: string;
   district: string;
   environment: 'sandbox' | 'live';
   testRunId?: string;
+  sandboxReadsLiveMarket?: boolean;
 }) {
   const cityLabel = normalizeCityLabel(params.city);
   const districtLabel = normalizeDistrictLabel(params.district);
@@ -115,16 +134,8 @@ async function resolveMarketContext(params: {
     loadMarketDoc(cityId),
     loadMarketDoc(districtId),
   ]);
-  const filterDoc = (doc: MarketLocationSettings | null) => {
-    if (!doc) return null;
-    if (params.environment === 'sandbox') {
-      if (!doc.isTestData) return null;
-      if (params.testRunId && doc.testRunId && doc.testRunId !== params.testRunId) return null;
-    } else if (doc.isTestData) {
-      return null;
-    }
-    return doc;
-  };
+  const filterDoc = (doc: MarketLocationSettings | null) =>
+    marketDocForEnvironment(doc, params);
   const effective = resolveEffectiveMarketSettings({
     city: cityLabel,
     district: districtLabel,
@@ -149,6 +160,7 @@ export async function assertMarketLocationAllowed(params: {
   action: MarketAction;
   environment?: 'sandbox' | 'live';
   testRunId?: string;
+  sandboxReadsLiveMarket?: boolean;
 }): Promise<{ categoryOverrides: Record<string, boolean> }> {
   const environment = params.environment ?? 'live';
   const { effective, cityDoc, districtDoc } = await resolveMarketContext({
@@ -156,6 +168,7 @@ export async function assertMarketLocationAllowed(params: {
     district: params.district,
     environment,
     testRunId: params.testRunId,
+    sandboxReadsLiveMarket: params.sandboxReadsLiveMarket,
   });
   const scopeResolved = resolveScopeUsed(effective, districtDoc, cityDoc);
   const result = evaluateMarketEligibility(effective, params.action, scopeResolved);
@@ -602,6 +615,7 @@ export async function resolveMarketEligibilityForAddress(params: {
   action: MarketAction;
   environment?: 'sandbox' | 'live';
   testRunId?: string;
+  sandboxReadsLiveMarket?: boolean;
 }) {
   const city = normalizeCityLabel(params.city);
   const district = normalizeDistrictLabel(params.district);
@@ -611,6 +625,7 @@ export async function resolveMarketEligibilityForAddress(params: {
     district,
     environment,
     testRunId: params.testRunId,
+    sandboxReadsLiveMarket: params.sandboxReadsLiveMarket,
   });
   const scopeResolved = resolveScopeUsed(effective, districtDoc, cityDoc);
   const result = evaluateMarketEligibility(effective, params.action, scopeResolved);
