@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/locality/district_from_location.dart';
@@ -7,21 +8,23 @@ import '../../core/marketplace/provider_job_match_helpers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/job_card.dart';
 import '../../models/user_model.dart';
-import '../../utils/turkish_cities.dart';
 
 /// "Yakınımdaki İşler" on the usta home page: finds where the phone is, hands
 /// the district distances to the list, and lets an usta away from home open
 /// the province they are in for bids ([UserModel.activeTravelCity]).
 ///
-/// The position stays on the phone. Only the province name is saved, and only
-/// after the usta says yes.
+/// Searching keeps the position on the phone. Opening a province sends a fresh
+/// one to the server, which finds the province itself and saves only its name
+/// (functions/src/marketplace/provider_travel_city.ts). There is no list to
+/// pick a province from, on purpose.
 class NearbyJobsPanel extends StatefulWidget {
   const NearbyJobsPanel({
     super.key,
     required this.provider,
     required this.searching,
     required this.onLocated,
-    required this.saveTravelCity,
+    required this.openTravelCity,
+    required this.closeTravelCity,
     this.locate = DistrictFromLocation.nearby,
   });
 
@@ -31,7 +34,10 @@ class NearbyJobsPanel extends StatefulWidget {
   /// province is shown.
   final bool searching;
   final ValueChanged<NearbyDistricts?> onLocated;
-  final Future<void> Function(String? city) saveTravelCity;
+
+  /// Takes the position again and lets the server open the province it is in.
+  final Future<void> Function() openTravelCity;
+  final Future<void> Function() closeTravelCity;
   final Future<NearbyDistricts> Function() locate;
 
   /// The usta may already bid at [here] without opening the province.
@@ -86,7 +92,6 @@ class NearbyJobsPanel extends StatefulWidget {
 class _NearbyJobsPanelState extends State<NearbyJobsPanel> {
   bool _locating = false;
   bool _saving = false;
-  bool _choosing = false;
   String? _message;
   NearbyDistricts? _nearby;
 
@@ -112,15 +117,9 @@ class _NearbyJobsPanelState extends State<NearbyJobsPanel> {
     try {
       nearby = await widget.locate();
     } on DistrictLookupFailure catch (failure) {
-      message = failure == DistrictLookupFailure.denied
-          ? 'Konum izni verilmedi. İzin verip tekrar deneyebilir ya da '
-                'bulunduğun şehri seçebilirsin.'
-          : failure == DistrictLookupFailure.unavailable
-          ? 'Konumun alınamadı. Tekrar deneyebilir ya da bulunduğun şehri '
-                'seçebilirsin.'
-          : failure.message;
+      message = _reason(failure);
     } catch (_) {
-      message = 'Konumun alınamadı. Tekrar deneyebilirsin.';
+      message = _notFound;
     }
     if (!mounted) return;
     setState(() {
@@ -131,21 +130,40 @@ class _NearbyJobsPanelState extends State<NearbyJobsPanel> {
     widget.onLocated(nearby);
   }
 
-  Future<void> _save(String? city) async {
+  static const _notFound = 'Konumun alınamadı. Tekrar deneyebilirsin.';
+
+  // The messages of DistrictLookupFailure offer a list; here there is none.
+  static String _reason(DistrictLookupFailure failure) => switch (failure) {
+    DistrictLookupFailure.denied =>
+      'Konum izni verilmedi. İzin verip tekrar deneyebilirsin.',
+    DistrictLookupFailure.off =>
+      'Telefonunun konumu kapalı. Açıp tekrar deneyebilirsin.',
+    _ => _notFound,
+  };
+
+  Future<void> _save(Future<void> Function() change) async {
     setState(() {
       _saving = true;
       _message = null;
     });
     String? message;
     try {
-      await widget.saveTravelCity(city);
+      await change();
+    } on DistrictLookupFailure catch (failure) {
+      message = _reason(failure);
+    } on FirebaseFunctionsException catch (error) {
+      // These two carry a sentence written for the usta.
+      message =
+          const {'failed-precondition', 'invalid-argument'}.contains(error.code)
+          ? error.message
+          : null;
+      message ??= 'Kaydedilemedi. Biraz sonra tekrar dene.';
     } catch (_) {
       message = 'Kaydedilemedi. İnternetini kontrol edip tekrar dene.';
     }
     if (!mounted) return;
     setState(() {
       _saving = false;
-      _choosing = _choosing && message != null;
       _message = message;
     });
   }
@@ -201,7 +219,10 @@ class _NearbyJobsPanelState extends State<NearbyJobsPanel> {
               '${_date(provider.travelCityUntil!)} tarihinde kendiliğinden kapanır.',
               style: small,
             ),
-            _button('Kapat', _saving ? null : () => _save(null)),
+            _button(
+              'Kapat',
+              _saving ? null : () => _save(widget.closeTravelCity),
+            ),
           ],
           if (widget.searching) ...[
             if (_locating)
@@ -243,13 +264,15 @@ class _NearbyJobsPanelState extends State<NearbyJobsPanel> {
               ),
               const SizedBox(height: 2),
               Text(
-                '${UserModel.travelCityDays} gün açık kalır. Yalnız ilin adı '
-                'kaydedilir, istediğin an kapatırsın.',
+                '${UserModel.travelCityDays} gün açık kalır, istediğin an '
+                'kapatırsın. Orada olduğunu doğrulamak için konumun bir kez '
+                'Cleanza\'ya gönderilir. Kaydedilen yalnız ilin adı ve '
+                'açıldığı zamandır.',
                 style: small,
               ),
               _button(
                 'Evet, $offerCity işlerini aç',
-                _saving ? null : () => _save(offerCity),
+                _saving ? null : () => _save(widget.openTravelCity),
               ),
             ],
           ],
@@ -257,37 +280,11 @@ class _NearbyJobsPanelState extends State<NearbyJobsPanel> {
             const SizedBox(height: 4),
             Text(_message!, style: text),
           ],
-          if (widget.searching && !_locating) ...[
-            Wrap(
-              spacing: 8,
-              children: [
-                _button(
-                  'Konumu yenile',
-                  () => setState(() => unawaited(_locate())),
-                ),
-                if (mayTravel)
-                  _button(
-                    'Başka şehirdeyim',
-                    () => setState(() => _choosing = !_choosing),
-                  ),
-              ],
+          if (widget.searching && !_locating)
+            _button(
+              'Konumu yenile',
+              () => setState(() => unawaited(_locate())),
             ),
-            if (_choosing && mayTravel) ...[
-              Text(
-                'Hangi ildesin? O ildeki işlere '
-                '${UserModel.travelCityDays} gün teklif verebilirsin.',
-                style: small,
-              ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final city in TurkishCities.providerCities)
-                    if (city != travelCity)
-                      _button(city, _saving ? null : () => _save(city)),
-                ],
-              ),
-            ],
-          ],
         ],
       ),
     );

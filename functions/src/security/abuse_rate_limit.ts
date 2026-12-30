@@ -115,6 +115,7 @@ export const RATE_LIMITS = {
   submitProviderOffer: { maxAttempts: 30, windowSeconds: 3600 },
   updateProviderOffer: { maxAttempts: 30, windowSeconds: 3600 },
   submitJobReview: { maxAttempts: 10, windowSeconds: 3600 },
+  setProviderTravelCity: { maxAttempts: 20, windowSeconds: 3600 },
   setMyFixedPrices: { maxAttempts: 40, windowSeconds: 3600 },
   quoteFixedPriceOrder: { maxAttempts: 200, windowSeconds: 3600 },
   fixedPriceReminder: { maxAttempts: 120, windowSeconds: 3600 },

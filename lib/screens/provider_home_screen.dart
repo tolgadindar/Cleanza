@@ -694,9 +694,14 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
                             searching: _selectedFilter == _nearbyFilter,
                             onLocated: (nearby) =>
                                 setState(() => _nearby = nearby),
-                            saveTravelCity: (city) => ref
+                            openTravelCity: () async => ref
                                 .read(firestoreServiceProvider)
-                                .setProviderTravelCity(provider.uid, city),
+                                .openProviderTravelCity(
+                                  await DistrictFromLocation.position(),
+                                ),
+                            closeTravelCity: () => ref
+                                .read(firestoreServiceProvider)
+                                .closeProviderTravelCity(),
                           ),
                       ],
                     ),

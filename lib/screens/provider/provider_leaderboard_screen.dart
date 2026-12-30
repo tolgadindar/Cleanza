@@ -6,7 +6,8 @@ import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/auth_provider.dart';
 import '../../features/auth/controller/firestore_provider.dart';
 
-/// Cleanza Ligi — usta tarafı tam liderlik tablosu (kazanç dahil).
+/// Cleanza Ligi — usta tarafı tam liderlik tablosu. Kazanç yalnız ustanın
+/// kendi satırında görünür; sunucu diğerlerininkini göndermez.
 /// Sadece ustalara açık; bkz. FirestoreService.getProviderLeaderboard.
 class ProviderLeaderboardScreen extends ConsumerStatefulWidget {
   const ProviderLeaderboardScreen({super.key});
@@ -183,13 +184,14 @@ class _ProviderLeaderboardScreenState
                     ],
                   ),
                 ),
-                Text(
-                  '${((entry['netEarnings'] as num?) ?? 0).toStringAsFixed(0)} ₺',
-                  style: TextStyle(
-                    color: AppTheme.accentMustard,
-                    fontWeight: FontWeight.w700,
+                if (isMe && entry['netEarnings'] is num)
+                  Text(
+                    '${(entry['netEarnings'] as num).toStringAsFixed(0)} ₺',
+                    style: TextStyle(
+                      color: AppTheme.accentMustard,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
               ],
             ),
           );

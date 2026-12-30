@@ -462,7 +462,6 @@ class _ProviderJobDetailScreenState
             : _noteController.text.trim(),
       );
 
-      ref.invalidate(jobOffersProvider(widget.jobId));
       ref.invalidate(
         providerPendingOfferProvider(
           ProviderJobOfferKey(jobId: widget.jobId, providerId: currentUser.uid),
@@ -549,7 +548,6 @@ class _ProviderJobDetailScreenState
                 ? null
                 : _noteController.text.trim(),
           );
-      ref.invalidate(jobOffersProvider(widget.jobId));
       ref.invalidate(
         providerPendingOfferProvider(
           ProviderJobOfferKey(jobId: widget.jobId, providerId: currentUser.uid),
@@ -1412,7 +1410,7 @@ class _ProviderJobDetailScreenState
     required bool enabled,
     String? blockedMessage,
   }) {
-    final offersAsync = ref.watch(jobOffersProvider(job.id));
+    // Only the usta's own offer: what other ustas ask is never shown here.
     final ownOfferAsync = providerId == null
         ? const AsyncValue<Map<String, dynamic>?>.data(null)
         : ref.watch(
@@ -1421,28 +1419,14 @@ class _ProviderJobDetailScreenState
             ),
           );
 
-    return offersAsync.when(
-      data: (offers) {
-        final ownPendingOffer = ownOfferAsync.maybeWhen(
-          data: (ownOffer) => ownOffer,
-          orElse: () {
-            if (providerId == null) return null;
-            for (final offer in offers) {
-              if (offer['providerId'] == providerId &&
-                  offer['status'] == 'pending') {
-                return offer;
-              }
-            }
-            return null;
-          },
-        );
-
+    return ownOfferAsync.when(
+      data: (ownPendingOffer) {
         if (ownPendingOffer != null &&
             _priceController.text.trim().isEmpty &&
             ownPendingOffer['price'] != null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
-            _priceController.text = '${ownPendingOffer!['price']}';
+            _priceController.text = '${ownPendingOffer['price']}';
             final note = ownPendingOffer['note']?.toString() ?? '';
             if (_noteController.text.isEmpty && note.isNotEmpty) {
               _noteController.text = note;
@@ -1543,13 +1527,6 @@ class _ProviderJobDetailScreenState
             ),
           );
         }
-
-        final otherOffers = offers.where((offer) {
-          if (offer['status'] == 'withdrawn') return false;
-          if (providerId != null && offer['providerId'] == providerId)
-            return false;
-          return true;
-        }).toList();
 
         return Container(
           padding: const EdgeInsets.all(16),
@@ -1762,85 +1739,6 @@ class _ProviderJobDetailScreenState
                     height: 1.35,
                   ),
                 ),
-              ],
-              if (otherOffers.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Text(
-                  'Diğer teklifler',
-                  style: TextStyle(
-                    color: AppTheme.textCream,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ...otherOffers.asMap().entries.map((entry) {
-                  final offer = entry.value;
-                  final amount = offer['price'];
-                  final status = offer['status']?.toString() ?? 'pending';
-                  final createdAt = offer['createdAt'];
-                  String dateLabel = '';
-                  if (createdAt != null) {
-                    try {
-                      final dt = createdAt is DateTime
-                          ? createdAt
-                          : (createdAt as dynamic).toDate() as DateTime;
-                      dateLabel =
-                          '${dt.day.toString().padLeft(2, '0')}.${dt.month.toString().padLeft(2, '0')}.${dt.year}';
-                    } catch (_) {}
-                  }
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primaryOlive.withValues(alpha: 0.35),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Usta ${entry.key + 1}',
-                              style: TextStyle(
-                                color: AppTheme.textCream,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            '$amount TL',
-                            style: TextStyle(
-                              color: AppTheme.accentMustard,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            status == 'pending' ? 'Bekliyor' : status,
-                            style: TextStyle(
-                              color: AppTheme.textCream.withValues(alpha: 0.7),
-                              fontSize: 11,
-                            ),
-                          ),
-                          if (dateLabel.isNotEmpty) ...[
-                            const SizedBox(width: 8),
-                            Text(
-                              dateLabel,
-                              style: TextStyle(
-                                color: AppTheme.textCream.withValues(
-                                  alpha: 0.6,
-                                ),
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  );
-                }),
               ],
             ],
           ),
