@@ -256,7 +256,8 @@ service cloud.firestore {
         'loyaltyScore', 'commissionTier',
         'availableNow', 'emergencyAvailable', 'canHandleDiscoveryJobs', 'canHandleEmergencyJobs',
         'paymentEligible', 'financeProfileEligible', 'invoiceCapable',
-        'assistedBookingEnabled', 'isCleanzaInternalTeam', 'internalTeamProvince'
+        'assistedBookingEnabled', 'isCleanzaInternalTeam', 'internalTeamProvince',
+        'travelCity', 'travelCityAt'
       ];
     }
 
@@ -1188,7 +1189,6 @@ service cloud.firestore {
         allow read: if isSignedIn() && (
           get(/databases/$(database)/documents/customer_price_research/$(requestId)).data.customerId == request.auth.uid
           || resource.data.providerId == request.auth.uid
-          || isApprovedProviderUser()
         );
         allow write: if false;
       }

@@ -266,8 +266,8 @@ export const TRAVEL_CITY_DAYS = 7;
 
 /**
  * The province an usta has opened for bids while away from home
- * (`travelCity`, `travelCityAt`: written by the usta, province name only), or
- * null. It widens the place alone: approval, category, documents and every
+ * (`travelCity`, `travelCityAt`: written only by provider_travel_city.ts, which
+ * takes the province from the position of the device), or null. It widens the place alone: approval, category, documents and every
  * other gate stay. Not part of providerCoversLocation, because that also
  * decides whether customers of a place can order there at all.
  */

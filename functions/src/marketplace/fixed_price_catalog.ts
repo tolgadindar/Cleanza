@@ -215,13 +215,21 @@ async function customersMayLook(viewer: Json): Promise<boolean> {
   return (await db().collection('system_settings').doc('fixedPrices').get()).data()?.customerOpen === true;
 }
 
+/**
+ * Prices are for customers. An usta account sees only its own, never those of
+ * another usta (owner decision 30 Dec 2026).
+ */
+function isOtherUsta(viewer: Json): boolean {
+  return viewer.userType === 'provider' || viewer.isProvider === true;
+}
+
 export async function getPublicProviderProfileHandler(request: CallableRequest<Json>) {
   const providerId = text(request.data?.providerId);
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(providerId)) throw new HttpsError('invalid-argument', 'Usta bilgisi gerekli.');
   const own = request.auth?.uid === providerId;
   const notFound = () => new HttpsError('not-found', 'Usta profili bulunamadı.');
   const viewer = request.auth?.uid && !own ? await loadUser(request.auth.uid) : {};
-  if (!own && !(await customersMayLook(viewer))) throw notFound();
+  if (!own && (isOtherUsta(viewer) || !(await customersMayLook(viewer)))) throw notFound();
   const [user, snap, config] = await Promise.all([loadUser(providerId), priceRef(providerId).get(), readFinanceConfig()]);
   const saved = snap.data();
   // Test accounts see test ustas only, and nobody else sees those.
@@ -245,7 +253,7 @@ export async function getPublicProviderProfileHandler(request: CallableRequest<J
 export async function getFixedPriceComparisonHandler(request: CallableRequest<Json>) {
   const viewer = request.auth?.uid ? await loadUser(request.auth.uid) : {};
   const forTest = viewer.isTestAccount === true;
-  if (!(await customersMayLook(viewer))) return { open: false as const };
+  if (isOtherUsta(viewer) || !(await customersMayLook(viewer))) return { open: false as const };
   const jobId = text(request.data?.jobId);
   if (!jobId) return { open: true as const, services: fixedPriceCatalog() };
   const city = canonicalProvince(request.data?.city);

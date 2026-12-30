@@ -295,6 +295,7 @@ import {
   setMyFixedPrices,
   suggestFixedPriceJob,
 } from './marketplace/fixed_price_catalog';
+import { setProviderTravelCity } from './marketplace/provider_travel_city';
 import {
   setProviderCapabilityStatus,
   listProviderCapabilityRequests,
@@ -953,6 +954,7 @@ export {
   setMyFixedPrices,
   suggestFixedPriceJob,
 };
+export { setProviderTravelCity };
 export { getProductInvoiceInfo, attachProductInvoice };
 export { listCommissionInvoices, markCommissionInvoice };
 export { institutionJobReminders, institutionJobs };
