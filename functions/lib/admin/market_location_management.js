@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.bulkOpenCityAllCategories = exports.getIzmirPilotStatus = exports.getMarketEligibility = exports.setCategoryAvailabilityOverride = exports.updateMarketLocationSettings = exports.getAdminMarketLocationDetail = exports.getAdminMarketLocations = void 0;
+exports.marketDocForEnvironment = marketDocForEnvironment;
 exports.assertMarketLocationAllowed = assertMarketLocationAllowed;
 exports.buildIzmirPilotStatus = buildIzmirPilotStatus;
 exports.countEnabledIzmirConsumerDistricts = countEnabledIzmirConsumerDistricts;
@@ -76,6 +77,24 @@ async function loadMarketDoc(id) {
         return null;
     return (0, market_location_policy_1.parseMarketLocationDoc)(snap.id, snap.data());
 }
+/**
+ * A place has one document id, so a province with live settings can never also
+ * have test settings: every test customer saw it as closed. With
+ * `sandboxReadsLiveMarket` a test request follows the live opening of the place
+ * (read only; the job itself stays marked as test data). A live request never
+ * sees test settings.
+ */
+function marketDocForEnvironment(doc, params) {
+    if (!doc)
+        return null;
+    if (params.environment === 'live')
+        return doc.isTestData ? null : doc;
+    if (!doc.isTestData)
+        return params.sandboxReadsLiveMarket ? doc : null;
+    if (params.testRunId && doc.testRunId && doc.testRunId !== params.testRunId)
+        return null;
+    return doc;
+}
 async function resolveMarketContext(params) {
     const cityLabel = (0, market_location_policy_1.normalizeCityLabel)(params.city);
     const districtLabel = (0, market_location_policy_1.normalizeDistrictLabel)(params.district);
@@ -87,20 +106,7 @@ async function resolveMarketContext(params) {
         loadMarketDoc(cityId),
         loadMarketDoc(districtId),
     ]);
-    const filterDoc = (doc) => {
-        if (!doc)
-            return null;
-        if (params.environment === 'sandbox') {
-            if (!doc.isTestData)
-                return null;
-            if (params.testRunId && doc.testRunId && doc.testRunId !== params.testRunId)
-                return null;
-        }
-        else if (doc.isTestData) {
-            return null;
-        }
-        return doc;
-    };
+    const filterDoc = (doc) => marketDocForEnvironment(doc, params);
     const effective = (0, market_location_policy_1.resolveEffectiveMarketSettings)({
         city: cityLabel,
         district: districtLabel,
@@ -125,6 +131,7 @@ async function assertMarketLocationAllowed(params) {
         district: params.district,
         environment,
         testRunId: params.testRunId,
+        sandboxReadsLiveMarket: params.sandboxReadsLiveMarket,
     });
     const scopeResolved = (0, market_location_policy_1.resolveScopeUsed)(effective, districtDoc, cityDoc);
     const result = (0, market_location_policy_1.evaluateMarketEligibility)(effective, params.action, scopeResolved);
@@ -540,6 +547,7 @@ async function resolveMarketEligibilityForAddress(params) {
         district,
         environment,
         testRunId: params.testRunId,
+        sandboxReadsLiveMarket: params.sandboxReadsLiveMarket,
     });
     const scopeResolved = (0, market_location_policy_1.resolveScopeUsed)(effective, districtDoc, cityDoc);
     const result = (0, market_location_policy_1.evaluateMarketEligibility)(effective, params.action, scopeResolved);
