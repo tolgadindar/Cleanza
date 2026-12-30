@@ -3,22 +3,31 @@ import '../locality/locality_service.dart';
 class TrustValidation {
   TrustValidation._();
 
-  static const _fakeAddressTokens = {
-    'test',
-    'deneme',
+  /// Keyboard mashing: never part of a real address or description.
+  static const _gibberishTokens = {
     'asdasd',
     'asdf',
     'fake',
     'xxx',
-    '123',
     'qwerty',
     'aaaa',
     'bbbb',
     'null',
     'undefined',
+  };
+
+  /// Words people type instead of an answer, but that are also real: "123
+  /// Sokak", "No 123", "Örnek Sokak", "priz test edildi". They count as a
+  /// placeholder only when nothing else is written.
+  static const _fillerTokens = {
+    'test',
+    'deneme',
     'sample',
     'örnek',
     'gereksiz',
+    'adres',
+    'adresi',
+    'açıklama',
   };
 
   static const _fakeDigitPatterns = [
@@ -97,25 +106,35 @@ class TrustValidation {
     if (a.length < 10) {
       return 'Lütfen açık adres girin.';
     }
-    if (_looksLikePlaceholder(a) ||
-        _looksLikePlaceholder(c) ||
-        _looksLikePlaceholder(d)) {
+    // The place comes from our own list, where "Of" and "Örnek" are real.
+    if (_looksLikePlaceholder(a) || _hasGibberish(c) || _hasGibberish(d)) {
       return 'Gerçek hizmet adresi zorunludur.';
     }
     if (neighborhood != null &&
         neighborhood.trim().isNotEmpty &&
-        _looksLikePlaceholder(neighborhood)) {
+        _hasGibberish(neighborhood)) {
       return 'Gerçek hizmet adresi zorunludur.';
     }
     return null;
   }
 
+  static bool _hasGibberish(String value) => value
+      .trim()
+      .toLowerCase()
+      .split(RegExp(r'\s+'))
+      .any(_gibberishTokens.contains);
+
   static bool _looksLikePlaceholder(String value) {
     final lower = value.trim().toLowerCase();
     if (lower.length < 3) return true;
-    if (_fakeAddressTokens.contains(lower)) return true;
-    for (final word in lower.split(RegExp(r'\s+'))) {
-      if (word.length >= 3 && _fakeAddressTokens.contains(word)) return true;
+    if (_hasGibberish(lower)) return true;
+    final words = lower.split(RegExp(r'\s+'));
+    if (words.any(_fillerTokens.contains) &&
+        words.every(
+          (word) =>
+              _fillerTokens.contains(word) || RegExp(r'^\d+$').hasMatch(word),
+        )) {
+      return true;
     }
     if (RegExp(r'^(.)\1{4,}$').hasMatch(lower.replaceAll(' ', ''))) return true;
     if (RegExp(r'^[0-9\s\.\-]+$').hasMatch(lower) && lower.length < 12)

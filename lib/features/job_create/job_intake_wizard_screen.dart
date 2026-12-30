@@ -535,6 +535,10 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 860),
                   child: SingleChildScrollView(
+                    // A new step starts at its top. Without the key the
+                    // position of the step before was kept and hid the first
+                    // question.
+                    key: ValueKey('wizard_scroll_${_state.stepIndex}'),
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
                     child: KeyedSubtree(
                       key: ValueKey('wizard_step_${_state.stepIndex}'),

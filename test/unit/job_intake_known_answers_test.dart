@@ -23,6 +23,19 @@ void main() {
     }
   }
 
+  test('a missing answer is named', () {
+    final config = JobIntakeConfig.resolveCategory('Temizlik');
+    final state = JobIntakeState(categoryConfig: config)
+      ..selectedServiceType = config.serviceTypes.first;
+    final step = state.steps.firstWhere(
+      (step) => step.kind == WizardStepKind.detailsChunk,
+    );
+    expect(
+      state.validateStep(step),
+      contains(step.questions.firstWhere((q) => q.required).label),
+    );
+  });
+
   test('questions answered in the chat are not asked again', () {
     final config = JobIntakeConfig.resolveCategory('Montaj');
     final state = JobIntakeState(categoryConfig: config)

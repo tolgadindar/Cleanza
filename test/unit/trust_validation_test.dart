@@ -54,6 +54,66 @@ void main() {
       });
     });
 
+    group('real words that look like placeholders', () {
+      String? address(String text, {String? neighborhood}) =>
+          TrustValidation.validateServiceAddress(
+            city: 'İzmir',
+            district: 'Konak',
+            neighborhood: neighborhood,
+            fullAddress: text,
+          );
+
+      test('numbered streets and door numbers are accepted', () {
+        expect(address('123 Sokak No 5 Daire 3'), isNull);
+        expect(address('1453 Sokak No 123'), isNull);
+        expect(address('Örnek Sokak No 5 Daire 3'), isNull);
+        expect(address('Atatürk Caddesi No 5', neighborhood: 'Örnek'), isNull);
+      });
+
+      test('a two-letter district from the list is accepted', () {
+        expect(
+          TrustValidation.validateServiceAddress(
+            city: 'Trabzon',
+            district: 'Of',
+            fullAddress: 'Cumhuriyet Caddesi No 5',
+          ),
+          isNull,
+        );
+      });
+
+      test('filler only is still refused', () {
+        for (final text in [
+          'test test test',
+          'deneme adresi',
+          'Örnek adres 123',
+          'test adresi 1',
+          'asdf sokak no 5',
+          '123 123 123',
+        ]) {
+          expect(
+            address(text),
+            'Gerçek hizmet adresi zorunludur.',
+            reason: text,
+          );
+        }
+      });
+
+      test('a description may say that something was tested', () {
+        expect(
+          TrustValidation.validateJobDescription(
+            'Salondaki prizi test ettim, elektrik gelmiyor.',
+          ),
+          isNull,
+        );
+        expect(
+          TrustValidation.validateJobDescription(
+            'test deneme test deneme test deneme test',
+          ),
+          isNotNull,
+        );
+      });
+    });
+
     group('validateProviderCanBid', () {
       test('requires approved provider', () {
         expect(
