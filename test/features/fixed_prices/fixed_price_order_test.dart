@@ -157,17 +157,17 @@ Future<void> _pump(WidgetTester tester, _FakeService service, Widget home) async
 FilledButton _button(WidgetTester tester, String label) =>
     tester.widget<FilledButton>(find.widgetWithText(FilledButton, label));
 
-FixedPriceOrderDraft _draft() => const FixedPriceOrderDraft(
+FixedPriceOrderDraft _draft({String usta = 'Ali K.'}) => FixedPriceOrderDraft(
       providerId: 'u',
-      providerName: 'Ali K.',
+      providerName: usta,
       district: 'Buca',
       categoryName: 'Montaj',
       title: 'Raf takma (2 adet)',
-      quantities: {'raf': 2},
-      answers: {
+      quantities: const {'raf': 2},
+      answers: const {
         'raf': {'duvar': 'beton'},
       },
-      answerLines: {'Duvar nasıl?': 'Beton'},
+      answerLines: const {'Duvar nasıl?': 'Beton'},
       total: 1000,
     );
 
@@ -297,6 +297,20 @@ void main() {
       s.neighborhood = 'Erzene Mah.';
       expect(s.validateStep(s.steps[2]), contains('Buca ilçesi için'));
       expect(s.resolveJobUrgency(), JobUrgency.planli);
+    });
+
+    test('the name of the usta cannot make the request look made up', () {
+      final s = JobIntakeState(
+        categoryConfig: JobIntakeRegistry.resolve('Montaj'),
+        fixedPriceOrder: _draft(usta: 'Test U.'),
+      )
+        ..preferredDateType = 'asap'
+        ..preferredTimeRange = 'any_time'
+        ..neighborhood = 'Adatepe Mah.'
+        ..fullAddress = '280. Sokak No 14 Daire 2'
+        ..pendingMedia = [PendingJobMedia(id: 'm', name: 'a.jpg', isVideo: false, bytes: Uint8List(1))];
+      expect(s.validateForSubmit(), isNull);
+      expect(s.description, 'Montaj - Raf takma (2 adet) talebi. İşler: Raf takma (2 adet). Duvar nasıl: Beton.');
     });
 
     test('shows the usta, the answers and the total before sending', () {
