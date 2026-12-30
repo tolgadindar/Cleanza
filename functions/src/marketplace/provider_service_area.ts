@@ -35,6 +35,8 @@ export const MAX_SERVICE_DISTRICTS = 5;
 
 const db = () => adminFirestore();
 const userRef = (uid: string) => db().collection('users').doc(uid);
+/** Older accounts have a second copy here, and the app lets it win over `users`. */
+const copyRef = (uid: string) => db().collection('providers').doc(uid);
 const requestRef = (uid: string) => db().collection('providerAreaRequests').doc(uid);
 const priceRef = (uid: string) => db().collection('providerFixedPrices').doc(uid);
 
@@ -83,10 +85,11 @@ async function applyArea(
   closeRequest: Json,
 ): Promise<Applied> {
   return db().runTransaction(async (tx) => {
-    const [userSnap, requestSnap, priceSnap] = [
+    const [userSnap, requestSnap, priceSnap, copySnap] = [
       await tx.get(userRef(uid)),
       await tx.get(requestRef(uid)),
       await tx.get(priceRef(uid)),
+      await tx.get(copyRef(uid)),
     ];
     const user = userSnap.data() as Json | undefined;
     if (!isApprovedUsta(user)) throw new HttpsError('failed-precondition', 'Usta hesabı onaylı değil.');
@@ -98,7 +101,7 @@ async function applyArea(
     const provinceChanged = servedProvince(user) !== area.city;
     const prices = priceSnap.data() as Json | undefined;
     const movesFees = !!prices && canonicalProvince(prices.city) !== area.city;
-    tx.update(userRef(uid), {
+    const served = {
       serviceCity: area.city,
       serviceDistricts: area.districts,
       serviceAreas: area.districts.map((district) => `${area.city}/${district}`),
@@ -106,12 +109,17 @@ async function applyArea(
       approvedDistricts: FieldValue.delete(),
       districts: FieldValue.delete(),
       ...(provinceChanged ? { serviceNeighborhoods: [] } : {}),
+      updatedAt: ts,
+    };
+    tx.update(userRef(uid), {
+      ...served,
       // Opened for the province that is now the usta's own.
       ...(canonicalProvince(user.travelCity) === area.city
         ? { travelCity: FieldValue.delete(), travelCityAt: FieldValue.delete() }
         : {}),
-      updatedAt: ts,
     });
+    // Without this the usta (and the CRM) keeps seeing the old districts.
+    if (copySnap.data()) tx.update(copyRef(uid), served);
     if (movesFees) tx.update(priceRef(uid), { city: area.city, fees: {}, districts: [], updatedAt: ts });
     // New districts in the same province leave a request for another one open.
     if (request?.status === 'pending' && (provinceChanged || closeRequest.status === 'approved')) {
