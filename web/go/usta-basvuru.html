@@ -106,7 +106,7 @@
     <div class="chips" role="radiogroup" aria-labelledby="exp-label" id="bands"></div>
     <p class="error" id="error" role="alert"></p>
     <button type="submit" id="submit">Başvur</button>
-    <p class="note">Adınız, telefonunuz, bulunduğunuz il ve e-posta adresiniz, başvurunuzu değerlendirmek, sizinle iletişime geçmek ve usta hesabınızı açmak için işlenir.Başvuru bir iş sözü değildir; belge ve uygunluk kontrolünden sonra değerlendirilir. <a href="/gizlilik.html" target="_blank" rel="noopener">KVKK Aydınlatma Metni</a></p>
+    <p class="note">Adınız, telefonunuz, bulunduğunuz il ve e-posta adresiniz, başvurunuzu değerlendirmek, sizinle iletişime geçmek ve usta hesabınızı açmak için işlenir. Başvuru bir iş sözü değildir; belge ve uygunluk kontrolünden sonra değerlendirilir. <a href="/gizlilik.html" target="_blank" rel="noopener">KVKK Aydınlatma Metni</a></p>
   </form>
 </section>
 <div id="consent" hidden role="dialog" aria-label="Çerez tercihi">
@@ -193,14 +193,15 @@
   if (q.toString()) play.href += '&referrer=' + encodeURIComponent(q.toString());
 
   var form = document.getElementById('lead-form');
-  var sellerCounter = sellerMode
-    ? import('./adim-sayaci.js?v=20261219').then(function (m) { return m.stepCounter('satici'); }).catch(function () { return null; })
-    : null;
-  function sellerStep(name) {
-    if (sellerCounter) sellerCounter.then(function (send) { if (send) send(name); });
+  // Seller and usta applications are counted apart, so each ad has its own numbers.
+  var counter = import('./adim-sayaci.js?v=20261219')
+    .then(function (m) { return m.stepCounter(sellerMode ? 'satici' : 'usta'); })
+    .catch(function () { return null; });
+  function countStep(name) {
+    counter.then(function (send) { if (send) send(name); });
   }
-  sellerStep('acildi');
-  form.addEventListener('input', function () { sellerStep('form_basladi'); }, { once: true });
+  countStep('acildi');
+  form.addEventListener('input', function () { countStep('form_basladi'); }, { once: true });
   var error = document.getElementById('error');
   var btn = document.getElementById('submit');
   // Only businesses with a tax plate may sell (owner, 25 Dec 2026): each sale
@@ -254,7 +255,7 @@
     !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
     window.fbq('init', PIXEL_ID);
     window.fbq('track', 'PageView');
-    sellerStep('piksel_istendi');
+    countStep('piksel_istendi');
   }
   var consentBar = document.getElementById('consent');
   var doneAsk = document.getElementById('done-ask');
@@ -275,7 +276,7 @@
     }
     try {
       window.fbq('track', 'Lead', { content_name: sellerMode ? 'seller_application' : 'provider_application', status: 'submitted' });
-      sellerStep('lead_istendi');
+      countStep('lead_istendi');
       if (sellerMode) window.fbq('trackCustom', 'SellerApplicationSubmitted', {
         variant: sellerV2 ? 'seller_v2' : 'other'
       });
@@ -347,7 +348,7 @@
     }
     sending = true;
     btn.disabled = true; btn.textContent = 'Gönderiliyor...';
-    sellerStep('gonder_basildi');
+    countStep('gonder_basildi');
     fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: data }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
       .then(function (res) {
@@ -358,8 +359,8 @@
         }
         var result = res.body.result;
         if (!result || !result.leadId || typeof result.duplicate !== 'boolean') throw new Error('');
-        sellerStep(result.duplicate ? 'tekrar' : 'kaydedildi');
-        if (result.accountReady) sellerStep('hesap_hazir');
+        countStep(result.duplicate ? 'tekrar' : 'kaydedildi');
+        if (result.accountReady) countStep('hesap_hazir');
         if (!result.duplicate) {
           savedLead = true;
           // Name, phone and e-mail leave the page before any tag may load on it.
@@ -373,7 +374,7 @@
         window.scrollTo(0, 0);
       })
       .catch(function (err) {
-        sellerStep('hata');
+        countStep('hata');
         error.textContent = (err && err.message) || 'Başvurunuz gönderilemedi. Lütfen tekrar deneyin.';
         sending = false;
         btn.textContent = submitLabel;

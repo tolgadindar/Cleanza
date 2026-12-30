@@ -193,6 +193,36 @@ async function runFor(fromMs, minutes) {
         strict_1.default.deepEqual(result.skipped, { duplicate: 1, same_firm: 2, known: 3, invalid: 1 });
         strict_1.default.equal(prospect(phoneOf(1)).state, 'new');
     });
+    (0, node_test_1.it)('keeps the province: İzmir when the line has none, never a guess for an unknown name', async () => {
+        strict_1.default.equal(o.normalizeProspect(row(1))?.province, 'İzmir');
+        strict_1.default.equal(o.normalizeProspect(row(1, { il: 'İstanbul' }))?.province, 'İstanbul');
+        strict_1.default.equal(o.normalizeProspect(row(1, { il: ' ankara ' }))?.province, 'Ankara');
+        strict_1.default.equal(o.normalizeProspect(row(1, { il: 'Marmara' }))?.province, '');
+        await o.importProspects([row(1, { il: 'İstanbul', ilce: 'Kadıköy' })], FRI_10 - DAY);
+        enable();
+        strict_1.default.deepEqual((await o.summarizeProspects(FRI_10)).next, [
+            { ad: 'Firma 1', kategori: CATEGORIES[1], il: 'İstanbul', ilce: 'Kadıköy' },
+        ]);
+        await runFor(FRI_10, 10);
+        const opened = store.get(`crm_cases/${prospect(phoneOf(1)).calls[0].caseId}`);
+        strict_1.default.match(opened?.subject, /, Kadıköy, İstanbul\)/);
+        strict_1.default.match(opened?.description, /İl: İstanbul\nİlçe: Kadıköy/);
+    });
+    (0, node_test_1.it)('a firm imported before provinces were kept gets its own when the same line comes again', async () => {
+        await o.importProspects([row(1)], FRI_10 - DAY);
+        const id = `seller_prospects/${require('crypto').createHash('sha256').update(phoneOf(1)).digest('hex')}`;
+        const { province: _dropped, ...old } = prospect(phoneOf(1));
+        store.set(id, { ...old, state: 'opted_out' });
+        // A line without a province says nothing about an old record.
+        await o.importProspects([row(1)], FRI_10);
+        strict_1.default.equal(prospect(phoneOf(1)).province, undefined);
+        const again = await o.importProspects([row(1, { il: 'Ankara' })], FRI_10);
+        strict_1.default.deepEqual([again.added, again.rows], [0, ['duplicate']]);
+        strict_1.default.deepEqual([prospect(phoneOf(1)).province, prospect(phoneOf(1)).state], ['Ankara', 'opted_out']);
+        // Once known it is not rewritten.
+        await o.importProspects([row(1, { il: 'İstanbul' })], FRI_10);
+        strict_1.default.equal(prospect(phoneOf(1)).province, 'Ankara');
+    });
     (0, node_test_1.it)('does nothing until it is switched on', async () => {
         await o.importProspects([row(1)], FRI_10);
         strict_1.default.equal(await o.runSellerProspectOutreach(FRI_10, TEXTS), null);
@@ -308,7 +338,7 @@ async function runFor(fromMs, minutes) {
         strict_1.default.equal(p.smsConsent.at.getTime(), FRI_10);
         strict_1.default.equal(dialed.length, 1);
         strict_1.default.ok(notes.some((n) => n.note === 'Sonuç: İlgileniyor, SMS gitti'));
-        strict_1.default.match(store.get(`crm_cases/${p.calls[0].caseId}`)?.subject, /Firma 1 \(Beyaz eşya, Bornova\): İlgileniyor, SMS gitti/);
+        strict_1.default.match(store.get(`crm_cases/${p.calls[0].caseId}`)?.subject, /Firma 1 \(Beyaz eşya, Bornova, İzmir\): İlgileniyor, SMS gitti/);
     });
     (0, node_test_1.it)('no SMS without a yes in the consent field, whatever was said; a no closes the firm', async () => {
         await o.importProspects([row(1), row(2), row(3)], FRI_10 - DAY);
@@ -446,6 +476,6 @@ async function runFor(fromMs, minutes) {
         const summary = await o.summarizeProspects(FRI_10);
         strict_1.default.deepEqual([summary.enabled, summary.scriptApproved, summary.callsToday], [true, true, 1]);
         strict_1.default.deepEqual(summary.states, { calling: 1, new: 1 });
-        strict_1.default.deepEqual(summary.next, [{ ad: 'Firma 2', kategori: 'klima', ilce: 'Bornova' }]);
+        strict_1.default.deepEqual(summary.next, [{ ad: 'Firma 2', kategori: 'klima', il: 'İzmir', ilce: 'Bornova' }]);
     });
 });

@@ -20,6 +20,7 @@
 import { onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 
+import { canonicalProvince } from '../admin/tr_provinces';
 import { appendCaseActivity, CRM_AUTOMATION_KEY, nextCaseNumber, safeEqualStrings } from '../admin/crm_workspace';
 import { phoneIdentityKey } from '../identity/phone_identity_registry';
 import { findAccount } from '../identity/provider_form_account';
@@ -303,6 +304,8 @@ export function ownWebHost(raw: unknown): string {
 
 export type ProspectInput = {
   name: string;
+  /** The office writes it for İstanbul and Ankara; a line without one is İzmir. */
+  province: string;
   district: string;
   category: string;
   usedGoods: boolean;
@@ -315,6 +318,9 @@ export type ProspectInput = {
   isTestData: boolean;
 };
 
+/** Missing = İzmir (the office's rule); a name that is not a province = unknown, never guessed. */
+const provinceOf = (il: unknown) => (text(il) ? canonicalProvince(il) ?? '' : 'İzmir');
+
 /** One line of the office's jsonl. Null = not usable. */
 export function normalizeProspect(row: unknown): ProspectInput | null {
   const r = (row ?? {}) as Json;
@@ -325,6 +331,7 @@ export function normalizeProspect(row: unknown): ProspectInput | null {
   const email = text(r.eposta).toLowerCase();
   return {
     name,
+    province: provinceOf(r.il),
     district: plain(r.ilce, 60),
     category,
     usedGoods: r.ikinciEl === true,
@@ -431,7 +438,14 @@ async function importOne(row: unknown, nowMs: number): Promise<ImportStatus> {
   if (!input) return 'invalid';
   const col = db().collection(SELLER_PROSPECTS_COLLECTION);
   const ref = col.doc(phoneIdentityKey(input.phone));
-  if ((await ref.get()).exists) return 'duplicate';
+  const existing = await ref.get();
+  if (existing.exists) {
+    // Firms imported before 2026-12-30 lost their province: the same line sent again fills it in.
+    if (!text(existing.data()?.province) && text((row as Json).il) && input.province) {
+      await ref.set({ province: input.province }, { merge: true });
+    }
+    return 'duplicate';
+  }
   const key = firmKey(input.name, input.district);
   const host = ownWebHost(input.web);
   if (!(await col.where('firmKey', '==', key).limit(1).get()).empty) return 'same_firm';
@@ -521,7 +535,7 @@ async function noteOnCase(
 
 function caseSubject(prospect: Json): string {
   const category = SELLER_PROSPECT_CATEGORIES[text(prospect.category)] ?? text(prospect.category);
-  const place = text(prospect.district);
+  const place = [text(prospect.district), text(prospect.province)].filter(Boolean).join(', ');
   return `Satıcı firma araması: ${text(prospect.name)} (${category}${place ? `, ${place}` : ''})`;
 }
 
@@ -529,6 +543,7 @@ async function openCase(prospect: Json, phone: string, caseId: string): Promise<
   const details = [
     ['Firma', prospect.name],
     ['Kategori', SELLER_PROSPECT_CATEGORIES[text(prospect.category)]],
+    ['İl', prospect.province],
     ['İlçe', prospect.district],
     ['İkinci el', prospect.usedGoods === true ? 'evet' : ''],
     ['Web', prospect.web],
@@ -765,7 +780,7 @@ export async function summarizeProspects(nowMs: number) {
     (await loadCandidates()).map(asCandidate),
     dayKeyOf(nowMs),
     HARD_DAILY_CAP,
-  ).map((id) => ({ ad: text(byId.get(id)?.name), kategori: text(byId.get(id)?.category), ilce: text(byId.get(id)?.district) }));
+  ).map((id) => ({ ad: text(byId.get(id)?.name), kategori: text(byId.get(id)?.category), il: text(byId.get(id)?.province), ilce: text(byId.get(id)?.district) }));
   const callsToday = Number((await db().collection(DAYS_COLLECTION).doc(dayKeyOf(nowMs)).get()).data()?.calls) || 0;
   return {
     enabled: settings.enabled,

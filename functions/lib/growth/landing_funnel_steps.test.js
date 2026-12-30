@@ -24,6 +24,24 @@ const daily_growth_report_1 = require("./daily_growth_report");
     strict_1.default.match(body, /Mükerrer başvuru yanıtı: 3/);
     strict_1.default.doesNotMatch(body, /UYARI: Harcama/);
 });
+(0, node_test_1.it)('usta applications are counted and reported apart from seller applications (30 Dec)', () => {
+    for (const s of ['acildi', 'form_basladi', 'kaydedildi']) {
+        strict_1.default.deepEqual((0, landing_funnel_steps_1.parseLandingStep)({ f: 'usta', s, src: 'meta', app: 'facebook' }), { funnel: 'usta', step: s, source: 'meta', app: 'facebook' });
+    }
+    strict_1.default.equal((0, landing_funnel_steps_1.parseLandingStep)({ f: 'usta', s: 'siparis_olustu' }), null);
+    const page = (0, node_fs_1.readFileSync)((0, node_path_1.join)(__dirname, '..', '..', '..', 'web', 'go', 'usta-basvuru.html'), 'utf8');
+    strict_1.default.match(page, /m\.stepCounter\(sellerMode \? 'satici' : 'usta'\)/);
+    const sent = [...page.matchAll(/countStep\(([^;]+)\);/g)].flatMap((m) => [...m[1].matchAll(/'([a-z_]+)'/g)].map((x) => x[1]));
+    strict_1.default.ok(sent.length >= 8);
+    for (const s of sent)
+        for (const f of ['usta', 'satici'])
+            strict_1.default.ok((0, landing_funnel_steps_1.parseLandingStep)({ f, s }), `${f} ${s}`);
+    const { body } = (0, daily_growth_report_1.formatDailyGrowthReport)('31.12.2026', { status: 'failed' }, { status: 'failed' }, { status: 'failed' }, {
+        day: null, dayLabel: '2026-12-30', satici: { acildi: { toplam: 2 } }, usta: { acildi: { toplam: 10 }, form_basladi: { toplam: 4 } },
+    });
+    strict_1.default.match(body, /USTA BAŞVURUSU \(\/go\/usta-basvuru\)[\s\S]*Usta başvuru sayfası açıldı: 10[\s\S]*Başvuruya başladı: 4 \(%40\)/);
+    strict_1.default.match(body, /Satıcı sayfası açıldı: 2/);
+});
 (0, node_test_1.describe)('landing funnel step counter (/go/halletsin, cookie-free)', () => {
     (0, node_test_1.it)('accepts a known step sent by sendBeacon as text/plain JSON', () => {
         const hit = (0, landing_funnel_steps_1.parseLandingStep)('{"f":"halletsin","s":"acildi","src":"meta","app":"instagram"}');

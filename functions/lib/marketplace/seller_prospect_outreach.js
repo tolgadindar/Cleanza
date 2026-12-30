@@ -36,6 +36,7 @@ exports.summarizeProspects = summarizeProspects;
  */
 const https_1 = require("firebase-functions/v2/https");
 const scheduler_1 = require("firebase-functions/v2/scheduler");
+const tr_provinces_1 = require("../admin/tr_provinces");
 const crm_workspace_1 = require("../admin/crm_workspace");
 const phone_identity_registry_1 = require("../identity/phone_identity_registry");
 const provider_form_account_1 = require("../identity/provider_form_account");
@@ -239,6 +240,8 @@ function ownWebHost(raw) {
         return '';
     }
 }
+/** Missing = İzmir (the office's rule); a name that is not a province = unknown, never guessed. */
+const provinceOf = (il) => (text(il) ? (0, tr_provinces_1.canonicalProvince)(il) ?? '' : 'İzmir');
 /** One line of the office's jsonl. Null = not usable. */
 function normalizeProspect(row) {
     const r = (row ?? {});
@@ -250,6 +253,7 @@ function normalizeProspect(row) {
     const email = text(r.eposta).toLowerCase();
     return {
         name,
+        province: provinceOf(r.il),
         district: plain(r.ilce, 60),
         category,
         usedGoods: r.ikinciEl === true,
@@ -353,8 +357,14 @@ async function importOne(row, nowMs) {
         return 'invalid';
     const col = db().collection(exports.SELLER_PROSPECTS_COLLECTION);
     const ref = col.doc((0, phone_identity_registry_1.phoneIdentityKey)(input.phone));
-    if ((await ref.get()).exists)
+    const existing = await ref.get();
+    if (existing.exists) {
+        // Firms imported before 2026-12-30 lost their province: the same line sent again fills it in.
+        if (!text(existing.data()?.province) && text(row.il) && input.province) {
+            await ref.set({ province: input.province }, { merge: true });
+        }
         return 'duplicate';
+    }
     const key = firmKey(input.name, input.district);
     const host = ownWebHost(input.web);
     if (!(await col.where('firmKey', '==', key).limit(1).get()).empty)
@@ -436,13 +446,14 @@ async function noteOnCase(caseId, prospect, state, hotAssignee = '') {
 }
 function caseSubject(prospect) {
     const category = exports.SELLER_PROSPECT_CATEGORIES[text(prospect.category)] ?? text(prospect.category);
-    const place = text(prospect.district);
+    const place = [text(prospect.district), text(prospect.province)].filter(Boolean).join(', ');
     return `Satıcı firma araması: ${text(prospect.name)} (${category}${place ? `, ${place}` : ''})`;
 }
 async function openCase(prospect, phone, caseId) {
     const details = [
         ['Firma', prospect.name],
         ['Kategori', exports.SELLER_PROSPECT_CATEGORIES[text(prospect.category)]],
+        ['İl', prospect.province],
         ['İlçe', prospect.district],
         ['İkinci el', prospect.usedGoods === true ? 'evet' : ''],
         ['Web', prospect.web],
@@ -664,7 +675,7 @@ async function summarizeProspects(nowMs) {
         states[state] = (states[state] ?? 0) + 1;
     }
     const byId = new Map(snap.docs.map((d) => [d.id, d.data()]));
-    const next = pickProspects((await loadCandidates()).map(asCandidate), (0, exports.dayKeyOf)(nowMs), exports.HARD_DAILY_CAP).map((id) => ({ ad: text(byId.get(id)?.name), kategori: text(byId.get(id)?.category), ilce: text(byId.get(id)?.district) }));
+    const next = pickProspects((await loadCandidates()).map(asCandidate), (0, exports.dayKeyOf)(nowMs), exports.HARD_DAILY_CAP).map((id) => ({ ad: text(byId.get(id)?.name), kategori: text(byId.get(id)?.category), il: text(byId.get(id)?.province), ilce: text(byId.get(id)?.district) }));
     const callsToday = Number((await db().collection(DAYS_COLLECTION).doc((0, exports.dayKeyOf)(nowMs)).get()).data()?.calls) || 0;
     return {
         enabled: settings.enabled,

@@ -166,6 +166,7 @@ function rowOf(id, p, bucket) {
         name: text(p.name),
         category: text(p.category),
         categoryLabel: seller_prospect_outreach_1.SELLER_PROSPECT_CATEGORIES[text(p.category)] ?? text(p.category),
+        province: text(p.province),
         district: text(p.district),
         usedGoods: p.usedGoods === true,
         phone: text(p.phone),
