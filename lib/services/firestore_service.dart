@@ -10,6 +10,7 @@ import '../features/job_create/job_intake_state.dart';
 import '../features/job_create/models/job_media_models.dart';
 import '../features/job_create/services/job_media_limits.dart';
 import '../features/job_create/services/job_media_upload_service.dart';
+import '../core/locality/district_from_location.dart';
 import '../core/crm/staff_authority_service.dart';
 import '../core/crm/crm_staff_access.dart';
 import '../core/firebase/firestore_bootstrap.dart';
@@ -2559,16 +2560,24 @@ class FirestoreService {
     }
   }
 
-  /// Opens [city] for bids for [UserModel.travelCityDays] days; null closes it.
-  /// Only the province name is saved, never the position.
-  Future<void> setProviderTravelCity(String uid, String? city) {
-    return _firestore.collection('users').doc(uid).update({
-      'travelCity': city ?? FieldValue.delete(),
-      'travelCityAt': city == null
-          ? FieldValue.delete()
-          : FieldValue.serverTimestamp(),
-    });
-  }
+  /// Opens the province the device is in for bids for
+  /// [UserModel.travelCityDays] days. The server finds the province from the
+  /// position and saves only its name; the usta cannot name one.
+  Future<void> openProviderTravelCity(DevicePosition position) =>
+      _setProviderTravelCity({
+        'latitude': position.latitude,
+        'longitude': position.longitude,
+        'accuracy': position.accuracy,
+        'mocked': position.mocked,
+      });
+
+  Future<void> closeProviderTravelCity() =>
+      _setProviderTravelCity({'close': true});
+
+  Future<void> _setProviderTravelCity(Map<String, dynamic> data) =>
+      FirebaseFunctions.instance
+          .httpsCallable('setProviderTravelCity')
+          .call<void>(data);
 
   Future<void> markPhoneVerified({
     required String uid,
@@ -4223,7 +4232,7 @@ class FirestoreService {
   }
 
   /// Cleanza Ligi — haftalık/aylık/yıllık/tüm-zamanlar usta sıralaması.
-  /// `view: 'provider'` sadece ustalar için tam liste (kazanç dahil) döner;
+  /// `view: 'provider'` sadece ustalar için tam liste döner (kazanç yalnız kendi satırında);
   /// `view: 'customer'` (varsayılan) kazancı gizleyen kamuya açık listedir.
   /// Bkz. functions/src/growth/provider_leaderboard.ts.
   Future<Map<String, dynamic>> getProviderLeaderboard({

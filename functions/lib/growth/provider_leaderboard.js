@@ -176,7 +176,18 @@ async function getProviderLeaderboardHandler(request) {
         if (!isProvider) {
             throw new https_1.HttpsError('permission-denied', 'Bu görünüm sadece ustalar için.');
         }
-        return { periodType, periodKey, entries };
+        // An usta sees their own earnings only: with one finished job the sum is
+        // the price another usta asked for it.
+        return {
+            periodType,
+            periodKey,
+            entries: entries.map((e) => {
+                if (e.providerId === uid)
+                    return e;
+                const { netEarnings: _hidden, ...rest } = e;
+                return rest;
+            }),
+        };
     }
     const publicEntries = entries.map((e) => ({
         rank: e.rank,

@@ -210,6 +210,12 @@ describe('fixed price callables', () => {
     await assert.rejects(look(null), /bulunamadı/);
     store.set('system_settings/fixedPrices', { customerOpen: true });
     assert.equal((await look(null)).totals.Bornova.klozet_kapagi, 767);
+    // Another usta never sees these prices, whatever their province or test marker.
+    for (const other of [plumber, { ...plumber, city: 'Ankara' }, { isProvider: true }, { ...plumber, isTestAccount: true }]) {
+      store.set('users/usta2', other);
+      await assert.rejects(look('usta2'), /bulunamadı/);
+      assert.deepEqual(await getFixedPriceComparisonHandler(call('usta2', {})), { open: false });
+    }
     store.set('users/usta1', { ...plumber, providerStatus: 'suspended' });
     await assert.rejects(look('musteri'), /bulunamadı/);
     store.set('users/usta1', { ...plumber, isTestAccount: true });

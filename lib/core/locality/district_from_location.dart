@@ -14,6 +14,14 @@ typedef NearbyDistricts = ({
   Map<FoundDistrict, double> km,
 });
 
+/// What the server checks before an usta may work in another province.
+typedef DevicePosition = ({
+  double latitude,
+  double longitude,
+  double accuracy,
+  bool mocked,
+});
+
 /// Why no district could be suggested; [message] is shown as it is.
 class DistrictLookupFailure implements Exception {
   const DistrictLookupFailure(this.message);
@@ -26,13 +34,18 @@ class DistrictLookupFailure implements Exception {
   static const unavailable = DistrictLookupFailure(
     'Konumun alınamadı. İl ve ilçeni listeden seçebilirsin.',
   );
+  static const off = DistrictLookupFailure(
+    'Telefonunun konumu kapalı. Açıp tekrar deneyebilir ya da '
+    'listeden seçebilirsin.',
+  );
   static const outside = DistrictLookupFailure(
     'Bulunduğun yer için öneri veremiyoruz. İl ve ilçeni listeden seçebilirsin.',
   );
 }
 
 /// Finds the province and district of the device. The position is compared
-/// with district borders inside the app: it is neither saved nor sent.
+/// with district borders inside the app: it is neither saved nor sent. Only
+/// [position] is handed on, when an usta asks to work in another province.
 ///
 /// Borders: assets/data/tr_district_areas.json, İzmir, İstanbul and Ankara
 /// (`TurkishCities.providerCities`). Data from OpenStreetMap contributors
@@ -59,6 +72,16 @@ class DistrictFromLocation {
     return nearbyAt(areas, position.latitude, position.longitude);
   }
 
+  static Future<DevicePosition> position() async {
+    final position = await _position();
+    return (
+      latitude: position.latitude,
+      longitude: position.longitude,
+      accuracy: position.accuracy,
+      mocked: position.isMocked,
+    );
+  }
+
   static Future<Map<String, dynamic>> _loadAreas() async {
     // Loaded only when asked for; a failed load is tried again next time.
     final loading = _areas ??= rootBundle
@@ -77,10 +100,7 @@ class DistrictFromLocation {
       // Browsers ask by themselves, and Safari cannot always be asked first.
       if (!kIsWeb) {
         if (!await Geolocator.isLocationServiceEnabled()) {
-          throw const DistrictLookupFailure(
-            'Telefonunun konumu kapalı. Açıp tekrar deneyebilir ya da '
-            'listeden seçebilirsin.',
-          );
+          throw DistrictLookupFailure.off;
         }
         var permission = await Geolocator.checkPermission();
         if (permission == LocationPermission.denied) {
@@ -118,8 +138,7 @@ class DistrictFromLocation {
     final lat = latitude / unit;
     final lng = longitude / unit;
     for (final province in (data['areas'] as Map<String, dynamic>).entries) {
-      for (final district
-          in (province.value as Map<String, dynamic>).entries) {
+      for (final district in (province.value as Map<String, dynamic>).entries) {
         for (final polygon in district.value as List) {
           // Odd number of crossings over all rings, so holes are left out.
           var inside = false;
@@ -147,8 +166,7 @@ class DistrictFromLocation {
     final lat = latitude / unit, lng = longitude / unit;
     final km = <FoundDistrict, double>{};
     for (final province in (data['areas'] as Map<String, dynamic>).entries) {
-      for (final district
-          in (province.value as Map<String, dynamic>).entries) {
+      for (final district in (province.value as Map<String, dynamic>).entries) {
         final key = (city: province.key, district: district.key);
         var nearest = double.infinity; // squared
         for (final polygon in district.value as List) {

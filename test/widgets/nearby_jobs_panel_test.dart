@@ -6,16 +6,10 @@ import 'package:cleanza/core/marketplace/job_visibility_service.dart';
 import 'package:cleanza/core/marketplace/provider_offer_eligibility.dart';
 import 'package:cleanza/models/job_card.dart';
 import 'package:cleanza/models/user_model.dart';
-import 'package:cleanza/services/firestore_service.dart';
 import 'package:cleanza/widgets/provider/nearby_jobs_panel.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
-
-class _MockStorage extends Mock implements FirebaseStorage {}
 
 UserModel _usta({String? travelCity, DateTime? since}) => UserModel(
   uid: 'usta-1',
@@ -156,33 +150,20 @@ void main() {
       ).copyWith(providerStatus: 'suspended', isProviderApproved: false);
       expect(JobVisibilityService.canProviderOffer(pending, ankara), isFalse);
     });
-
-    test('only the province name and the time are saved', () async {
-      final db = FakeFirebaseFirestore();
-      final doc = db.collection('users').doc('usta-1');
-      await doc.set({'displayName': 'Usta'});
-      final service = FirestoreService(firestore: db, storage: _MockStorage());
-      await service.setProviderTravelCity('usta-1', 'Ankara');
-      final saved = (await doc.get()).data()!;
-      expect(saved.keys, {'displayName', 'travelCity', 'travelCityAt'});
-      expect(saved['travelCity'], 'Ankara');
-      expect(saved['travelCityAt'], isA<Timestamp>());
-      await service.setProviderTravelCity('usta-1', null);
-      expect((await doc.get()).data()!.keys, {'displayName'});
-    });
   });
 
   group('panel', () {
-    Future<({List<String?> saved, List<NearbyDistricts?> located})> pump(
+    Future<({List<String> saved, List<NearbyDistricts?> located})> pump(
       WidgetTester tester, {
       UserModel? usta,
       bool searching = true,
       required Future<NearbyDistricts> Function() locate,
+      Object? refusal,
     }) async {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final saved = <String?>[];
+      final saved = <String>[];
       final located = <NearbyDistricts?>[];
       await tester.pumpWidget(
         MaterialApp(
@@ -193,7 +174,11 @@ void main() {
                 searching: searching,
                 locate: locate,
                 onLocated: located.add,
-                saveTravelCity: (city) async => saved.add(city),
+                openTravelCity: () async {
+                  if (refusal != null) throw refusal;
+                  saved.add('open');
+                },
+                closeTravelCity: () async => saved.add('close'),
               ),
             ),
           ),
@@ -224,23 +209,41 @@ void main() {
       expect(result.saved, isEmpty);
       await tester.tap(find.text('Evet, Ankara işlerini aç'));
       await tester.pumpAndSettle();
-      expect(result.saved, ['Ankara']);
+      expect(result.saved, ['open']);
     });
 
-    testWidgets('without permission the province can be chosen', (
-      tester,
-    ) async {
-      final result = await pump(
+    testWidgets('without a position no province can be opened', (tester) async {
+      for (final failure in [
+        DistrictLookupFailure.denied,
+        DistrictLookupFailure.off,
+        DistrictLookupFailure.unavailable,
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        final result = await pump(tester, locate: () async => throw failure);
+        expect(result.located, [null]);
+        expect(find.textContaining('ekrar deneyebilirsin'), findsOneWidget);
+        expect(find.textContaining('seçebilirsin'), findsNothing);
+        expect(find.byType(TextButton), findsOneWidget);
+        expect(find.text('Konumu yenile'), findsOneWidget);
+      }
+    });
+
+    testWidgets("the server's refusal is told", (tester) async {
+      await pump(
         tester,
-        locate: () async => throw DistrictLookupFailure.denied,
+        locate: () async => at(39.9208, 32.8541),
+        refusal: FirebaseFunctionsException(
+          code: 'failed-precondition',
+          message: 'Telefonunda sahte konum açık görünüyor.',
+        ),
       );
-      expect(result.located, [null]);
-      expect(find.textContaining('Konum izni verilmedi'), findsOneWidget);
-      await tester.tap(find.text('Başka şehirdeyim'));
+      await tester.tap(find.text('Evet, Ankara işlerini aç'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('İstanbul'));
-      await tester.pumpAndSettle();
-      expect(result.saved, ['İstanbul']);
+      expect(
+        find.text('Telefonunda sahte konum açık görünüyor.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('an open province shows without a search and can be closed', (
@@ -255,7 +258,7 @@ void main() {
       expect(find.text('Şehir dışı çalışma açık: Ankara'), findsOneWidget);
       await tester.tap(find.text('Kapat'));
       await tester.pumpAndSettle();
-      expect(result.saved, [null]);
+      expect(result.saved, ['close']);
     });
 
     testWidgets('no panel while the filter is off', (tester) async {
@@ -266,5 +269,27 @@ void main() {
       );
       expect(find.byKey(const Key('nearby_jobs_panel')), findsNothing);
     });
+  });
+
+  test('the server works with the same borders as the app', () {
+    expect(
+      File('functions/data/tr_district_areas.json').readAsStringSync(),
+      File(DistrictFromLocation.assetPath).readAsStringSync(),
+    );
+  });
+
+  test("usta screens never ask for other ustas' offers", () {
+    final files = [
+      ...Directory('lib/widgets/provider').listSync(recursive: true),
+      ...Directory(
+        'lib/screens',
+      ).listSync(recursive: true).where((f) => f.path.contains('provider')),
+    ].whereType<File>().where((f) => f.path.endsWith('.dart'));
+    expect(files.length, greaterThan(20));
+    for (final file in files) {
+      final code = file.readAsStringSync();
+      expect(code, isNot(contains('jobOffersProvider')), reason: file.path);
+      expect(code, isNot(contains('getJobOffers(')), reason: file.path);
+    }
   });
 }
