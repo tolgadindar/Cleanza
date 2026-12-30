@@ -73,6 +73,7 @@ async function resolveServiceAvailability(input) {
             action: 'normal_job',
             environment: input.environment ?? 'live',
             testRunId: input.testRunId,
+            sandboxReadsLiveMarket: true,
         });
         if (!market.allowed) {
             return {

@@ -105,8 +105,9 @@ class JobIntakeWizardScreen extends ConsumerStatefulWidget {
   final String? initialDescription;
 
   /// Cleanza Rehber sohbet akışında önceden seçilmiş hizmet türü ve
-  /// yanıtlanmış "Ustanın bilmesi gerekenler" cevapları — verilirse
-  /// sihirbaz bu adımları atlayıp doğrudan konum adımından devam eder.
+  /// yanıtlanmış "Ustanın bilmesi gerekenler" cevapları. Only what is already
+  /// answered is skipped: a service picked on the home page still gets its
+  /// questions (see [JobIntakeState.firstStepAfterKnownAnswers]).
   final String? initialServiceType;
   final Map<String, dynamic>? initialAnswers;
 
@@ -197,15 +198,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     if (initialServiceType != null && initialServiceType.isNotEmpty) {
       _state.selectedServiceType = initialServiceType;
       if (initialAnswers != null) _state.answers.addAll(initialAnswers);
-      // Cleanza Rehber zaten hizmet türünü ve detay sorularını sohbet
-      // içinde sordu — sihirbazı bu adımları atlayıp ilk konum/medya/
-      // zamanlama adımına konumlandır.
-      final skipIndex = _state.steps.indexWhere(
-        (s) =>
-            s.kind != WizardStepKind.category &&
-            s.kind != WizardStepKind.serviceType &&
-            s.kind != WizardStepKind.detailsChunk,
-      );
+      final skipIndex = _state.firstStepAfterKnownAnswers();
       if (skipIndex > 0) _state.stepIndex = skipIndex;
     }
     final user = ref.read(currentUserModelProvider).value;
