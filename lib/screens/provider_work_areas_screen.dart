@@ -206,12 +206,12 @@ class _ProviderWorkAreasScreenState
                     },
                     icon: Icon(
                       Icons.edit_location_alt,
-                      color: colorScheme.onPrimary,
+                      color: colorScheme.onSurface,
                     ),
                     label: Text(
                       "Adres Güncelle",
                       style: TextStyle(
-                        color: colorScheme.onPrimary,
+                        color: colorScheme.onSurface,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
