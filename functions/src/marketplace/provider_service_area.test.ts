@@ -104,6 +104,17 @@ test('other districts of the same province are saved at once and touch nothing e
   assert.deepEqual([alerts, audits], [[], []]);
 });
 
+test('the second copy in providers follows, and is never created', async () => {
+  await save('İzmir', ['Urla']);
+  assert.equal(store.has('providers/usta1'), false);
+  store.set('providers/usta1', { canBid: true, serviceCity: 'İzmir', serviceDistricts: ['Konak'], districts: ['Konak'], serviceNeighborhoods: ['Alsancak'] });
+  await save('İzmir', ['Buca', 'Konak']);
+  const copy = () => store.get('providers/usta1')!;
+  assert.deepEqual([copy().serviceDistricts, copy().canBid, 'districts' in copy()], [['Buca', 'Konak'], true, false]);
+  await team({ action: 'set', providerId: 'usta1', city: 'Ankara', districts: ['Mamak'], reason: 'Usta telefonda istedi' });
+  assert.deepEqual([copy().serviceCity, copy().serviceAreas, copy().serviceNeighborhoods], ['Ankara', ['Ankara/Mamak'], []]);
+});
+
 test('refuses districts of another province, none, or more than five', async () => {
   await assert.rejects(save('İzmir', ['Çankaya']), /böyle bir ilçe yok: Çankaya/);
   await assert.rejects(save('Ankara', ['Kadıköy']), /Ankara ilinde/);

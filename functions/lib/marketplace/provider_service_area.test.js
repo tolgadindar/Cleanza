@@ -100,6 +100,16 @@ const matches = (city) => providerMayWorkAt({ uid: 'usta1', ...user() }, { city,
     strict_1.default.deepEqual(store.get('providerFixedPrices/usta1').fees, { Konak: 100 });
     strict_1.default.deepEqual([alerts, audits], [[], []]);
 });
+(0, node_test_1.test)('the second copy in providers follows, and is never created', async () => {
+    await save('İzmir', ['Urla']);
+    strict_1.default.equal(store.has('providers/usta1'), false);
+    store.set('providers/usta1', { canBid: true, serviceCity: 'İzmir', serviceDistricts: ['Konak'], districts: ['Konak'], serviceNeighborhoods: ['Alsancak'] });
+    await save('İzmir', ['Buca', 'Konak']);
+    const copy = () => store.get('providers/usta1');
+    strict_1.default.deepEqual([copy().serviceDistricts, copy().canBid, 'districts' in copy()], [['Buca', 'Konak'], true, false]);
+    await team({ action: 'set', providerId: 'usta1', city: 'Ankara', districts: ['Mamak'], reason: 'Usta telefonda istedi' });
+    strict_1.default.deepEqual([copy().serviceCity, copy().serviceAreas, copy().serviceNeighborhoods], ['Ankara', ['Ankara/Mamak'], []]);
+});
 (0, node_test_1.test)('refuses districts of another province, none, or more than five', async () => {
     await strict_1.default.rejects(save('İzmir', ['Çankaya']), /böyle bir ilçe yok: Çankaya/);
     await strict_1.default.rejects(save('Ankara', ['Kadıköy']), /Ankara ilinde/);
