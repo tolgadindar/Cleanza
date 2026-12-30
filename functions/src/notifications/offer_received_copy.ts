@@ -42,8 +42,8 @@ export function offerReceivedCopy(params: { jobId: string; offer: Json; job: Jso
   const total = offerCustomerTotal(params.offer, params.job);
   const amount = total == null ? '' : `, toplam ${formatTl(total)} TL`;
   const link = customerJobLink(params.jobId);
-  // Priced by Cleanza ("Halletsin"): there is no usta left to choose, only to approve and pay.
-  if (params.offer.offerType === 'internal_team_dispatch') {
+  // Priced by Cleanza ("Halletsin") or ordered at the usta's fixed price: nobody left to choose, only to approve and pay.
+  if (params.offer.offerType === 'internal_team_dispatch' || params.offer.offerType === 'fixed_price') {
     return {
       title: 'Teklifiniz hazır',
       body: `İşiniz için teklif hazır${amount}. Onaylıyorsanız ödeme adımına geçin.`,

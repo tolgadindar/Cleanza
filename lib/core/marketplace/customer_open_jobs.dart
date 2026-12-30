@@ -111,6 +111,9 @@ class CustomerOpenJobs {
 
   static String statusLine(JobCard job) {
     final status = JobStatusMapper.resolveStatus(job);
+    if (job.isFixedPriceOrder && JobStatusValue.openForOffers.contains(status)) {
+      return JobStatusMapper.turkishLabelForJob(job);
+    }
     if (_hasOffers(job, status)) return '${job.offerCount} teklif geldi';
     switch (status) {
       case JobStatusValue.workCompleted:
@@ -129,7 +132,9 @@ class CustomerOpenJobs {
   static String actionLabel(JobCard job) {
     final status = JobStatusMapper.resolveStatus(job);
     if (status == JobStatusValue.otpPending) return 'İşimi Aç';
-    if (_hasOffers(job, status)) return 'Teklifleri Gör';
+    if (_hasOffers(job, status)) {
+      return job.isFixedPriceOrder ? 'İncele ve Öde' : 'Teklifleri Gör';
+    }
     return CustomerActiveFlow.primaryActionLabel(job);
   }
 }

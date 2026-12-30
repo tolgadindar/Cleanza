@@ -83,6 +83,7 @@ exports.RATE_LIMITS = {
     updateProviderOffer: { maxAttempts: 30, windowSeconds: 3600 },
     submitJobReview: { maxAttempts: 10, windowSeconds: 3600 },
     setMyFixedPrices: { maxAttempts: 40, windowSeconds: 3600 },
+    quoteFixedPriceOrder: { maxAttempts: 200, windowSeconds: 3600 },
     fixedPriceReminder: { maxAttempts: 120, windowSeconds: 3600 },
     suggestFixedPriceJob: { maxAttempts: 5, windowSeconds: 86400 },
 };

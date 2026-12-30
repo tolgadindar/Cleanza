@@ -1,4 +1,5 @@
 import '../../core/pricing/cleanza_pricing.dart';
+import 'fixed_price_order.dart';
 import '../products/product_marketplace_models.dart' show parseTlAmount;
 
 /// A job Cleanza defined. The list and its texts come from the server
@@ -83,7 +84,7 @@ class MyFixedPrices {
 
 /// What a customer sees of an usta's prices: customer totals only.
 class PublicProviderPrices {
-  const PublicProviderPrices({required this.services, required this.totals});
+  const PublicProviderPrices({required this.services, required this.totals, this.name = '', this.order});
 
   factory PublicProviderPrices.fromMap(Map<dynamic, dynamic> map) => PublicProviderPrices(
         services: _groups(map['services']),
@@ -93,12 +94,18 @@ class PublicProviderPrices {
             (jobs as Map).map((id, total) => MapEntry('$id', total as num)),
           ),
         ),
+        name: '${map['name'] ?? ''}',
+        order: map['order'] == null ? null : FixedPriceOrderOptions.fromMap(map['order'] as Map),
       );
 
   final List<FixedPriceServiceGroup> services;
 
   /// District -> job id -> total for that job alone, service fee included.
   final Map<String, Map<String, num>> totals;
+  final String name;
+
+  /// Null while this usta's prices can only be looked at.
+  final FixedPriceOrderOptions? order;
 }
 
 /// What the ustas of one district ask for one job, lowest total first.

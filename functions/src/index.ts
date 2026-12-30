@@ -98,6 +98,7 @@ import { submitCustomerQuickLead } from './marketplace/customer_quick_lead';
 import { customerLeadFollowUpCron } from './marketplace/customer_lead_follow_up';
 import { customerRequestLink, customerRequestLinkCron } from './marketplace/customer_request_link';
 import { updateProviderOffer } from './marketplace/update_provider_offer';
+import { announceFixedPriceOrder, settleFixedPriceOrder } from './marketplace/fixed_price_orders';
 import { inviteProviderToCleanzaJob } from './marketplace/cleanza_job_invite';
 import {
   CLEANZA_QUOTE_OFFER,
@@ -359,6 +360,12 @@ export { onUserNameWritten, userNameCleanup } from './admin/user_name_cleanup';
 export { createCustomerAppHandoff, redeemCustomerAppHandoff } from './identity/customer_app_handoff';
 export { createProviderSignupLink, providerSignupLink } from './identity/provider_signup_link';
 export { sendProviderSignupSms, providerSignupSmsCron } from './identity/provider_signup_sms';
+export {
+  fixedPriceOrderExpiryCron,
+  listMyFixedPriceOrders,
+  quoteFixedPriceOrder,
+  respondFixedPriceOrder,
+} from './marketplace/fixed_price_orders';
 export { firstProductSmsCron } from './marketplace/first_product_sms';
 export { taxInfoSmsCron } from './marketplace/tax_info_sms';
 export { sellerProspectAutomation, sellerProspectOutreachCron } from './marketplace/seller_prospect_outreach';
@@ -1168,6 +1175,11 @@ export const onJobCreated = onDocumentCreated(
     return;
   }
 
+  if (job.fixedPriceOrder) {
+    await announceFixedPriceOrder(event.params.jobId);
+    return;
+  }
+
   // Test data never reaches a real person.
   if (job.isTestData === true) return;
 
@@ -1331,6 +1343,12 @@ export const onJobStatusUpdated = onDocumentUpdated(
     if (after.cleanzaManaged === true && !isDispatchableJob(after)) {
       await closeCleanzaQuotes(jobId, after).catch((error) =>
         console.error('CLEANZA_QUOTES_CLOSE_FAILED', { jobId, error }),
+      );
+    }
+
+    if (after.fixedPriceOrder) {
+      await settleFixedPriceOrder(jobId, after).catch((error) =>
+        console.error('FIXED_PRICE_ORDER_SETTLE_FAILED', { jobId, error }),
       );
     }
 

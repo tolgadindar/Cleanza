@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../features/cleanza_quotes/provider_quotes_banner.dart';
+import '../features/fixed_prices/provider_fixed_orders_screen.dart';
 import '../models/job_card.dart';
 import '../core/jobs/job_display_formatter.dart';
 import '../core/auth/dashboard_access.dart';
@@ -47,6 +48,9 @@ class _ProviderOffersBody extends ConsumerWidget {
           ProviderQuotesBanner(
             uid: providerUid,
             margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          ),
+          const ProviderFixedOrdersBanner(
+            margin: EdgeInsets.fromLTRB(16, 12, 16, 0),
           ),
           Expanded(
             child: offersAsync.when(

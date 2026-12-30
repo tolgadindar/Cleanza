@@ -534,6 +534,7 @@ class CurrentActionResolver {
       );
     }
 
+    final fixedPriceOrder = job?.isFixedPriceOrder ?? false;
     switch (st) {
       case JobStatusValue.discoveryRequired:
         return _waiting(
@@ -610,16 +611,22 @@ class CurrentActionResolver {
           ctx,
           actionKey: CurrentActionKeys.waitForOffers,
           stateKey: st,
-          label: 'Teklif bekleniyor',
-          description: 'Sağlayıcılardan teklif bekleniyor.',
+          label: fixedPriceOrder
+              ? 'Ustanızın onayı bekleniyor'
+              : 'Teklif bekleniyor',
+          description: fixedPriceOrder
+              ? 'Usta en geç 24 saat içinde yanıt verir. Henüz ödeme alınmadı.'
+              : 'Sağlayıcılardan teklif bekleniyor.',
         );
       case JobStatusValue.offerReceived:
         return _exec(
           ctx,
           CurrentActionKeys.reviewOffers,
           st,
-          'Teklifleri Gör',
-          'Gelen teklifleri inceleyip birini kabul edin.',
+          fixedPriceOrder ? 'İncele ve Öde' : 'Teklifleri Gör',
+          fixedPriceOrder
+              ? 'Ustanız siparişi onayladı. Ödemeniz bekleniyor.'
+              : 'Gelen teklifleri inceleyip birini kabul edin.',
           route: 'review_offers',
         );
       case JobStatusValue.paymentPending:

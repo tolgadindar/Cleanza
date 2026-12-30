@@ -20,6 +20,7 @@ import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
 import { observeAppCheckToken } from '../security/app_check_policy';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 import { text } from '../identity/phone_verification_core';
+import { FIXED_PRICE_OFFER } from './fixed_price_order_core';
 
 const db = () => adminFirestore();
 
@@ -57,6 +58,13 @@ export async function updateProviderOfferHandler(request: CallableRequest) {
     }
     if (text(offer.status) !== 'pending') {
       throw new HttpsError('failed-precondition', 'Yalnızca bekleyen teklifler güncellenebilir.');
+    }
+
+    if (offer.offerType === FIXED_PRICE_OFFER) {
+      throw new HttpsError(
+        'failed-precondition',
+        'Hazır fiyattan gelen siparişin tutarı değişmez. Ek iş çıkarsa ek iş kaydı açın.',
+      );
     }
 
     const jobId = text(offer.jobId);

@@ -20,6 +20,7 @@ const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
 const app_check_policy_1 = require("../security/app_check_policy");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const phone_verification_core_1 = require("../identity/phone_verification_core");
+const fixed_price_order_core_1 = require("./fixed_price_order_core");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const OPEN_JOB_PAYMENT_STATUSES = new Set(['not_paid', 'odeme_alinmadi', 'pending']);
 async function updateProviderOfferHandler(request) {
@@ -52,6 +53,9 @@ async function updateProviderOfferHandler(request) {
         }
         if ((0, phone_verification_core_1.text)(offer.status) !== 'pending') {
             throw new https_1.HttpsError('failed-precondition', 'Yalnızca bekleyen teklifler güncellenebilir.');
+        }
+        if (offer.offerType === fixed_price_order_core_1.FIXED_PRICE_OFFER) {
+            throw new https_1.HttpsError('failed-precondition', 'Hazır fiyattan gelen siparişin tutarı değişmez. Ek iş çıkarsa ek iş kaydı açın.');
         }
         const jobId = (0, phone_verification_core_1.text)(offer.jobId);
         if (!jobId)

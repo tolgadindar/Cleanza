@@ -1320,7 +1320,7 @@ class _CustomerOffersSectionState
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Gelen Teklifler',
+          widget.job.isFixedPriceOrder ? 'Hazır fiyattan siparişiniz' : 'Gelen Teklifler',
           style: TextStyle(
             color: AppTheme.textCream,
             fontWeight: FontWeight.w700,
@@ -1398,6 +1398,9 @@ class _CustomerOffersSectionState
         child: Text(
           isDiscoveryOffer
               ? 'Henüz keşif teklifi bulunmuyor. Keşif ustaları teklif verdikçe burada görünecek.'
+              : widget.job.isFixedPriceOrder
+              ? 'Ustanız siparişinizi inceliyor. Onaylayınca ödemenizi buradan yaparsınız. '
+                    '24 saat içinde yanıt vermezse sipariş kapanır, sizden ödeme alınmaz.'
               : 'Henüz teklif bulunmuyor. Ustalar teklif verdikçe burada görünecek.',
           style: TextStyle(color: AppTheme.textCream.withValues(alpha: 0.85)),
         ),

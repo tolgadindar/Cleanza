@@ -50,6 +50,8 @@ import 'services/site_presence_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'features/cleanza_quotes/cleanza_quote.dart';
 import 'features/cleanza_quotes/provider_quotes_screen.dart';
+import 'features/fixed_prices/fixed_price_order.dart';
+import 'features/fixed_prices/provider_fixed_orders_screen.dart';
 import 'features/job_create/phone_request_screen.dart';
 import 'features/products/screens/product_catalog_screen.dart';
 import 'features/products/screens/customer_product_orders_screen.dart';
@@ -384,6 +386,11 @@ class _CleanzaAppState extends State<CleanzaApp> {
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (context) => const SellerProductOrdersScreen(),
+        );
+      case ProviderFixedOrders.route:
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => const ProviderFixedOrdersScreen(),
         );
       case CleanzaQuote.providerRoute:
         return MaterialPageRoute<void>(

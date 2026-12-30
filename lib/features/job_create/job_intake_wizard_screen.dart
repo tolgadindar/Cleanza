@@ -43,6 +43,7 @@ import '../../widgets/marketplace/saved_address_picker.dart';
 import '../../widgets/marketplace/structured_address_fields.dart';
 import '../../widgets/phone_verification_gate.dart';
 import '../../widgets/profile_edit_sheet.dart';
+import '../fixed_prices/fixed_price_order.dart';
 import 'job_intake_config.dart';
 import 'job_intake_registry.dart';
 import 'job_intake_state.dart';
@@ -94,6 +95,7 @@ class JobIntakeWizardScreen extends ConsumerStatefulWidget {
     this.initialDistrict,
     this.initialNeighborhood,
     this.onPublished,
+    this.fixedPriceOrder,
   });
 
   final String categoryName;
@@ -123,6 +125,9 @@ class JobIntakeWizardScreen extends ConsumerStatefulWidget {
 
   /// Called once with the job id right after the job is published.
   final void Function(String jobId)? onPublished;
+
+  /// An order at one usta's fixed price instead of an open request.
+  final FixedPriceOrderDraft? fixedPriceOrder;
 
   @override
   ConsumerState<JobIntakeWizardScreen> createState() =>
@@ -179,7 +184,8 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   void initState() {
     super.initState();
     final config = JobIntakeRegistry.resolve(widget.categoryName);
-    _state = JobIntakeState(categoryConfig: config);
+    final order = widget.fixedPriceOrder;
+    _state = JobIntakeState(categoryConfig: config, fixedPriceOrder: order);
     _state.cleanzaManaged = widget.startCleanzaManaged;
     final initialDescription = widget.initialDescription?.trim();
     if (initialDescription != null && initialDescription.isNotEmpty) {
@@ -203,7 +209,10 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       if (skipIndex > 0) _state.stepIndex = skipIndex;
     }
     final user = ref.read(currentUserModelProvider).value;
-    if (user != null) {
+    if (user != null &&
+        (order == null ||
+            (user.city == FixedPriceOrderDraft.city &&
+                user.district == order.district))) {
       _state.city = user.city;
       _state.district = user.district;
       _state.fullAddress = user.address;
@@ -337,6 +346,8 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   /// `onChanged`) — re-writing IndexedDB blobs on every keystroke would be
   /// wasteful.
   void _scheduleDraftAutosave() {
+    // The one stored draft belongs to an ordinary request.
+    if (widget.fixedPriceOrder != null) return;
     _draftAutosaveTimer?.cancel();
     _draftAutosaveTimer = Timer(const Duration(milliseconds: 900), () async {
       if (!mounted) return;
@@ -357,6 +368,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   }
 
   Future<void> _persistMediaDraft(List<PendingJobMedia> items) async {
+    if (widget.fixedPriceOrder != null) return;
     for (final media in items) {
       try {
         final bytes = await media.readBytes();
@@ -378,6 +390,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     if (_draftRestoreAttempted) return;
     _draftRestoreAttempted = true;
     if ((widget.initialServiceType?.trim().isNotEmpty ?? false)) return;
+    if (widget.fixedPriceOrder != null) return;
 
     final draft = await JobDraftStorageService.read(
       categoryName: widget.categoryName,
@@ -429,6 +442,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
   /// Called once the job is actually published — the whole point of the
   /// draft was to survive until this moment, so it must not linger after.
   Future<void> _clearDraft() async {
+    if (widget.fixedPriceOrder != null) return;
     await JobDraftStorageService.clear();
     await JobDraftMediaStore.clear();
   }
@@ -584,9 +598,11 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
                                     ),
                                   )
                                 : Text(
-                                    CurrentActionFacade.customerRequestSubmit(
-                                      workspace: 'customer',
-                                    ).primaryLabelTr,
+                                    widget.fixedPriceOrder != null
+                                        ? 'Siparişi gönder'
+                                        : CurrentActionFacade.customerRequestSubmit(
+                                            workspace: 'customer',
+                                          ).primaryLabelTr,
                                   ),
                           ),
                         ),
@@ -831,6 +847,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         );
       case WizardStepKind.scheduling:
         return IntakeSchedulingStep(
+          isFixedPriceOrder: widget.fixedPriceOrder != null,
           urgency: _state.urgency,
           preferredDateType: _state.preferredDateType,
           preferredDate: _state.preferredDate,
@@ -1035,7 +1052,9 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     }
 
     final stepKind = _state.currentStep.kind;
-    if (stepKind == WizardStepKind.locationAddress) {
+    // The order goes to one usta, who serves this district.
+    if (stepKind == WizardStepKind.locationAddress &&
+        widget.fixedPriceOrder == null) {
       unawaited(_goNextWithAvailabilityCheck(fromStep: fromStep));
       return;
     }
@@ -1525,7 +1544,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
       answers: _state.buildAnswersPayload(),
       physicalDiscoveryRequested: _state.physicalDiscoveryRequested,
     );
-    if (flowDecision.requiresDiscovery) {
+    if (flowDecision.requiresDiscovery && widget.fixedPriceOrder == null) {
       final confirmed = await DiscoveryPreCreateConfirm.show(
         context,
         decision: flowDecision,
@@ -1581,7 +1600,22 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
 
     // Last question before the job exists: offers, or Cleanza handles it.
     // Price-research requests never go to Cleanza handling.
-    if (_state.isPriceResearchOnly) {
+    if (widget.fixedPriceOrder != null) {
+      _state.cleanzaManaged = false;
+      // The server takes an order only from a proven phone number.
+      final phoneOk = await requireVerifiedPhoneBefore(
+        context: context,
+        ref: ref,
+        user: user,
+        debugPrefix: 'JOB_CREATE',
+        explanation: 'Siparişi göndermek için telefon numaranızı doğrulayın.',
+      );
+      if (!mounted) return;
+      if (!phoneOk) {
+        _activeSubmitOperationId = null;
+        return;
+      }
+    } else if (_state.isPriceResearchOnly) {
       _state.cleanzaManaged = false;
     } else if (_createdResult == null) {
       final managed = await CleanzaHandlingSheet.show(
@@ -1716,7 +1750,9 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
         categoryName: widget.categoryName,
         serviceName: _state.selectedServiceType,
       );
-      final successMessage = result.requiresDiscovery
+      final successMessage = widget.fixedPriceOrder != null
+          ? 'Siparişiniz ustaya iletildi. Yanıtını size haber vereceğiz.'
+          : result.requiresDiscovery
           ? DiscoveryFlowConstants.customerCreateMessage
           : 'İş talebiniz oluşturuldu. ${routing.fulfillmentModel.customerMessage}';
       unawaited(_clearDraft());

@@ -25,6 +25,7 @@ const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const fixed_price_core_1 = require("./fixed_price_core");
 const fixed_price_jobs_1 = require("./fixed_price_jobs");
+const fixed_price_orders_1 = require("./fixed_price_orders");
 const product_order_core_1 = require("./product_order_core");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const priceRef = (uid) => db().collection('providerFixedPrices').doc(uid);
@@ -188,7 +189,10 @@ async function suggestFixedPriceJobHandler(request) {
     }
     return { ok: true };
 }
-async function customersMayLook() {
+/** Prices are open to customers, or this is a test account trying them before that. */
+async function customersMayLook(viewer) {
+    if (viewer.isTestAccount === true)
+        return true;
     return (await db().collection('system_settings').doc('fixedPrices').get()).data()?.customerOpen === true;
 }
 async function getPublicProviderProfileHandler(request) {
@@ -197,14 +201,18 @@ async function getPublicProviderProfileHandler(request) {
         throw new https_1.HttpsError('invalid-argument', 'Usta bilgisi gerekli.');
     const own = request.auth?.uid === providerId;
     const notFound = () => new https_1.HttpsError('not-found', 'Usta profili bulunamadı.');
-    if (!own && !(await customersMayLook()))
+    const viewer = request.auth?.uid && !own ? await loadUser(request.auth.uid) : {};
+    if (!own && !(await customersMayLook(viewer)))
         throw notFound();
     const [user, snap, config] = await Promise.all([loadUser(providerId), priceRef(providerId).get(), (0, finance_config_1.readFinanceConfig)()]);
     const saved = snap.data();
-    // A test usta's page is only ever their own.
-    if (!saved || (!own && user.isTestAccount === true) || (0, fixed_price_core_1.fixedPriceJobsFor)(user).length === 0)
+    // Test accounts see test ustas only, and nobody else sees those.
+    if (!saved || (!own && (user.isTestAccount === true) !== (viewer.isTestAccount === true)) || (0, fixed_price_core_1.fixedPriceJobsFor)(user).length === 0)
         throw notFound();
-    return (0, fixed_price_core_1.publicProviderProfile)(providerId, user, { city: (0, product_order_core_1.productCity)(saved.city), prices: amounts(saved.prices), fees: amounts(saved.fees) }, config);
+    return {
+        ...(0, fixed_price_core_1.publicProviderProfile)(providerId, user, { city: (0, product_order_core_1.productCity)(saved.city), prices: amounts(saved.prices), fees: amounts(saved.fees) }, config),
+        order: own ? null : await (0, fixed_price_orders_1.fixedPriceOrderOptions)({ viewer, user, saved }),
+    };
 }
 /**
  * "Fiyat Araştırması": what the ustas of a district ask for one job. Without a
@@ -212,7 +220,9 @@ async function getPublicProviderProfileHandler(request) {
  * older estimate form.
  */
 async function getFixedPriceComparisonHandler(request) {
-    if (!(await customersMayLook()))
+    const viewer = request.auth?.uid ? await loadUser(request.auth.uid) : {};
+    const forTest = viewer.isTestAccount === true;
+    if (!(await customersMayLook(viewer)))
         return { open: false };
     const jobId = text(request.data?.jobId);
     if (!jobId)
@@ -225,7 +235,7 @@ async function getFixedPriceComparisonHandler(request) {
         throw new https_1.HttpsError('invalid-argument', 'İl ve ilçe seçin.');
     }
     const snap = await db().collection('providerFixedPrices').where('jobIds', 'array-contains', jobId).get();
-    const saved = snap.docs.filter((doc) => doc.data().isTestData !== true && (0, tr_provinces_1.canonicalProvince)(doc.data().city) === city);
+    const saved = snap.docs.filter((doc) => (doc.data().isTestData === true) === forTest && (0, tr_provinces_1.canonicalProvince)(doc.data().city) === city);
     const [config, ustas] = await Promise.all([
         (0, finance_config_1.readFinanceConfig)(),
         Promise.all(saved.map(async (doc) => ({
@@ -234,7 +244,7 @@ async function getFixedPriceComparisonHandler(request) {
             saved: { city, prices: amounts(doc.data().prices), fees: amounts(doc.data().fees) },
         }))),
     ]);
-    return { open: true, ...(0, fixed_price_core_1.compareFixedPrices)({ ustas, jobId, city, district, config }) };
+    return { open: true, ...(0, fixed_price_core_1.compareFixedPrices)({ ustas, jobId, city, district, config, forTest }) };
 }
 /** CRM: which approved ustas have entered prices and which have not. Read only. */
 async function listProviderFixedPricesHandler(request) {
