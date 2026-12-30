@@ -15,7 +15,8 @@ const NOT_OPEN_YET = new Set(['pending_phone_verification', 'project_review_requ
 function announcesToProviders(job) {
     if (job.isTestData === true || job.jobKind === 'product_install' || job.cleanzaManaged === true)
         return false;
-    if (job.organizationId)
+    // The chosen usta alone is asked (fixed_price_orders.ts).
+    if (job.organizationId || job.fixedPriceOrder)
         return false;
     return !NOT_OPEN_YET.has(String(job.status ?? ''));
 }

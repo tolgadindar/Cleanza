@@ -32,6 +32,7 @@ import {
   publicProviderProfile,
 } from './fixed_price_core';
 import { FIXED_PRICE_SERVICES } from './fixed_price_jobs';
+import { fixedPriceOrderOptions } from './fixed_price_orders';
 import { productCity, productDistricts } from './product_order_core';
 
 type Json = Record<string, unknown>;
@@ -208,7 +209,9 @@ export async function suggestFixedPriceJobHandler(request: CallableRequest<Json>
   return { ok: true };
 }
 
-async function customersMayLook(): Promise<boolean> {
+/** Prices are open to customers, or this is a test account trying them before that. */
+async function customersMayLook(viewer: Json): Promise<boolean> {
+  if (viewer.isTestAccount === true) return true;
   return (await db().collection('system_settings').doc('fixedPrices').get()).data()?.customerOpen === true;
 }
 
@@ -217,17 +220,21 @@ export async function getPublicProviderProfileHandler(request: CallableRequest<J
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(providerId)) throw new HttpsError('invalid-argument', 'Usta bilgisi gerekli.');
   const own = request.auth?.uid === providerId;
   const notFound = () => new HttpsError('not-found', 'Usta profili bulunamadı.');
-  if (!own && !(await customersMayLook())) throw notFound();
+  const viewer = request.auth?.uid && !own ? await loadUser(request.auth.uid) : {};
+  if (!own && !(await customersMayLook(viewer))) throw notFound();
   const [user, snap, config] = await Promise.all([loadUser(providerId), priceRef(providerId).get(), readFinanceConfig()]);
   const saved = snap.data();
-  // A test usta's page is only ever their own.
-  if (!saved || (!own && user.isTestAccount === true) || fixedPriceJobsFor(user).length === 0) throw notFound();
-  return publicProviderProfile(
-    providerId,
-    user,
-    { city: productCity(saved.city), prices: amounts(saved.prices), fees: amounts(saved.fees) },
-    config,
-  );
+  // Test accounts see test ustas only, and nobody else sees those.
+  if (!saved || (!own && (user.isTestAccount === true) !== (viewer.isTestAccount === true)) || fixedPriceJobsFor(user).length === 0) throw notFound();
+  return {
+    ...publicProviderProfile(
+      providerId,
+      user,
+      { city: productCity(saved.city), prices: amounts(saved.prices), fees: amounts(saved.fees) },
+      config,
+    ),
+    order: own ? null : await fixedPriceOrderOptions({ viewer, user, saved }),
+  };
 }
 
 /**
@@ -236,7 +243,9 @@ export async function getPublicProviderProfileHandler(request: CallableRequest<J
  * older estimate form.
  */
 export async function getFixedPriceComparisonHandler(request: CallableRequest<Json>) {
-  if (!(await customersMayLook())) return { open: false as const };
+  const viewer = request.auth?.uid ? await loadUser(request.auth.uid) : {};
+  const forTest = viewer.isTestAccount === true;
+  if (!(await customersMayLook(viewer))) return { open: false as const };
   const jobId = text(request.data?.jobId);
   if (!jobId) return { open: true as const, services: fixedPriceCatalog() };
   const city = canonicalProvince(request.data?.city);
@@ -246,7 +255,7 @@ export async function getFixedPriceComparisonHandler(request: CallableRequest<Js
     throw new HttpsError('invalid-argument', 'İl ve ilçe seçin.');
   }
   const snap = await db().collection('providerFixedPrices').where('jobIds', 'array-contains', jobId).get();
-  const saved = snap.docs.filter((doc) => doc.data().isTestData !== true && canonicalProvince(doc.data().city) === city);
+  const saved = snap.docs.filter((doc) => (doc.data().isTestData === true) === forTest && canonicalProvince(doc.data().city) === city);
   const [config, ustas] = await Promise.all([
     readFinanceConfig(),
     Promise.all(saved.map(async (doc) => ({
@@ -255,7 +264,7 @@ export async function getFixedPriceComparisonHandler(request: CallableRequest<Js
       saved: { city, prices: amounts(doc.data().prices), fees: amounts(doc.data().fees) },
     }))),
   ]);
-  return { open: true as const, ...compareFixedPrices({ ustas, jobId, city, district, config }) };
+  return { open: true as const, ...compareFixedPrices({ ustas, jobId, city, district, config, forTest }) };
 }
 
 /** CRM: which approved ustas have entered prices and which have not. Read only. */

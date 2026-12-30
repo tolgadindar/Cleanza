@@ -5,6 +5,8 @@ import '../../core/marketplace/category_id_registry.dart';
 import '../../core/marketplace/category_marketplace_rules.dart';
 import '../../core/trust/trust_validation.dart';
 import '../../models/job_card.dart';
+import '../fixed_prices/fixed_price_order.dart';
+import '../products/product_marketplace_models.dart' show formatTry;
 import 'job_intake_flow.dart';
 import 'models/job_intake_models.dart';
 import 'models/job_media_models.dart';
@@ -17,16 +19,29 @@ class JobIntakeState {
   JobIntakeState({
     required JobIntakeCategoryConfig categoryConfig,
     this.includeCategoryStep = false,
+    this.fixedPriceOrder,
   }) : categoryConfig = categoryConfig {
-    steps = JobIntakeFlow.buildSteps(
-      config: categoryConfig,
-      includeCategoryStep: includeCategoryStep,
-    );
+    final order = fixedPriceOrder;
+    if (order != null) {
+      selectedServiceType = order.title;
+      urgency = 'planli';
+      city = FixedPriceOrderDraft.city;
+      district = order.district;
+    }
+    rebuildSteps();
   }
+
+  /// Set when the customer orders at an usta's fixed price: the jobs, the
+  /// district and the kind of request are settled, only the photo, time and
+  /// address are asked.
+  final FixedPriceOrderDraft? fixedPriceOrder;
+
+  bool get mediaRequired =>
+      fixedPriceOrder != null || categoryConfig.photosRequired;
 
   JobIntakeCategoryConfig categoryConfig;
   final bool includeCategoryStep;
-  late List<WizardStepDefinition> steps;
+  List<WizardStepDefinition> steps = const [];
   int stepIndex = 0;
 
   String? selectedServiceType;
@@ -94,10 +109,12 @@ class JobIntakeState {
   int get serviceTypeOptionCount => categoryConfig.serviceTypes.length;
 
   void rebuildSteps() {
-    steps = JobIntakeFlow.buildSteps(
-      config: categoryConfig,
-      includeCategoryStep: includeCategoryStep,
-    );
+    steps = fixedPriceOrder != null
+        ? JobIntakeFlow.fixedPriceOrderSteps
+        : JobIntakeFlow.buildSteps(
+            config: categoryConfig,
+            includeCategoryStep: includeCategoryStep,
+          );
     if (stepIndex >= steps.length) {
       stepIndex = steps.length - 1;
     }
@@ -147,7 +164,7 @@ class JobIntakeState {
         }
         return null;
       case WizardStepKind.media:
-        if (!categoryConfig.photosRequired) return null;
+        if (!mediaRequired) return null;
         if (pendingMedia.isEmpty) {
           return 'Ustanın doğru teklif verebilmesi için en az 1 fotoğraf veya video eklemelisin.';
         }
@@ -164,6 +181,13 @@ class JobIntakeState {
         if (localityError != null) return localityError;
         if (fullAddress == null || fullAddress!.trim().length < 10) {
           return 'Lütfen açık adres girin.';
+        }
+        final order = fixedPriceOrder;
+        if (order != null &&
+            (city?.trim() != FixedPriceOrderDraft.city ||
+                district?.trim() != order.district)) {
+          return 'Bu fiyat ${order.district} ilçesi için. Başka bir ilçe için '
+              'sipariş ekranına dönüp ilçeyi değiştir.';
         }
         return null;
       case WizardStepKind.locationSite:
@@ -295,7 +319,7 @@ class JobIntakeState {
       // (categoryConfig.photosRequired) gönderimde de zorunlu tutulur —
       // aksi halde adım ekranı 0 fotoğrafla geçişe izin verirken gönderim
       // her zaman reddediyordu (Temizlik gibi kategorilerde tutarsızlık).
-      mediaCount: categoryConfig.photosRequired ? pendingMedia.length : null,
+      mediaCount: mediaRequired ? pendingMedia.length : null,
     );
   }
 
@@ -465,12 +489,24 @@ class JobIntakeState {
       return _buildPestSummaryItems(phoneVerified: phoneVerified);
     }
 
+    final order = fixedPriceOrder;
     final items = <IntakeSummaryItem>[
-      IntakeSummaryItem(label: 'Kategori', value: categoryConfig.label),
-      IntakeSummaryItem(
-        label: 'Hizmet türü',
-        value: selectedServiceType ?? '-',
-      ),
+      if (order != null) ...[
+        IntakeSummaryItem(label: 'Usta', value: order.providerName),
+        IntakeSummaryItem(label: 'İşler', value: order.title),
+        for (final line in order.answerLines.entries)
+          IntakeSummaryItem(label: line.key, value: line.value),
+        IntakeSummaryItem(
+          label: 'Ödeyeceğiniz toplam',
+          value: formatTry(order.total),
+        ),
+      ] else ...[
+        IntakeSummaryItem(label: 'Kategori', value: categoryConfig.label),
+        IntakeSummaryItem(
+          label: 'Hizmet türü',
+          value: selectedServiceType ?? '-',
+        ),
+      ],
     ];
 
     for (final q in categoryConfig.questions) {
@@ -496,10 +532,11 @@ class JobIntakeState {
         label: 'Park',
         value: _labelForId(parkingAvailable, options: _parkingOptions),
       ),
-      IntakeSummaryItem(
-        label: 'Talep türü',
-        value: IntakeSchedulingLabels.urgencyLabel(urgency),
-      ),
+      if (order == null)
+        IntakeSummaryItem(
+          label: 'Talep türü',
+          value: IntakeSchedulingLabels.urgencyLabel(urgency),
+        ),
       if (urgency == 'planli' && preferredDateType != null)
         IntakeSummaryItem(
           label: 'Tarih',
@@ -522,7 +559,8 @@ class JobIntakeState {
           label: 'Alternatif saat',
           value: IntakeSchedulingLabels.timeLabel(alternativeTimeRange),
         ),
-      IntakeSummaryItem(label: 'Açıklama', value: description.trim()),
+      if (order == null)
+        IntakeSummaryItem(label: 'Açıklama', value: description.trim()),
       IntakeSummaryItem(
         label: 'Telefon',
         value: phoneVerified ? 'Doğrulandı' : 'Doğrulanmadı',

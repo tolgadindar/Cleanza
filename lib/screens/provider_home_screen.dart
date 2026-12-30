@@ -18,6 +18,7 @@ import '../features/products/widgets/seller_pending_orders.dart';
 import 'teams/provider_ekipler_hub_screen.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../features/cleanza_quotes/provider_quotes_banner.dart';
+import '../features/fixed_prices/provider_fixed_orders_screen.dart';
 import '../models/job_card.dart';
 import '../models/user_model.dart';
 import '../core/errors/safe_user_error.dart';
@@ -619,6 +620,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
                         // Cleanza'nın fiyat istediği işler her şeyden önce.
                         if (provider != null)
                           ProviderQuotesBanner(uid: provider.uid),
+                        if (provider != null && provider.isApprovedProvider)
+                          const ProviderFixedOrdersBanner(),
                         if (provider != null && provider.isApprovedProvider)
                           FixedPriceReminderCard(uid: provider.uid),
                         // Eğitim videosu + neden güvenilir + iş nasıl ilerler.

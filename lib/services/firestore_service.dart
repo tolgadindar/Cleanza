@@ -1179,7 +1179,7 @@ class FirestoreService {
         description: intakeState.description,
         // Adım seviyesindeki categoryConfig.photosRequired ile tutarlı olsun
         // diye yalnızca fotoğraf zorunlu kategori olduğunda sayaç iletilir.
-        mediaCount: intakeState.categoryConfig.photosRequired
+        mediaCount: intakeState.mediaRequired
             ? intakeState.pendingMedia.length
             : null,
       );
@@ -1235,7 +1235,10 @@ class FirestoreService {
       final flowDecision = CustomerJobFlowContext.resolveFromIntake(
         intakeState,
       );
-      final requiresDiscovery = flowDecision.requiresDiscovery;
+      // One usta was chosen; the server checks that usta and the price itself.
+      final fixedPriceOrder = intakeState.fixedPriceOrder;
+      final requiresDiscovery =
+          fixedPriceOrder == null && flowDecision.requiresDiscovery;
 
       if (requiresDiscovery) {
         debugPrint(
@@ -1248,65 +1251,67 @@ class FirestoreService {
         );
       }
 
-      final availability = await ServiceAvailabilityService()
-          .checkCustomerServiceAvailability(
-            city: intakeState.city!.trim(),
-            district: intakeState.district!.trim(),
-            neighborhood: intakeState.neighborhood?.trim(),
-            categoryId: categoryId,
-            categoryName: intakeState.categoryConfig.label,
-            serviceId: serviceId.isEmpty ? null : serviceId,
-            serviceName: serviceName.isEmpty ? null : serviceName,
-            requiresDiscovery: requiresDiscovery,
-          );
-      debugPrint(
-        'CUSTOMER_JOB_CREATE_AVAILABILITY_RESULT '
-        'available=${availability.available} reason=${availability.reasonCode} '
-        'matched=${availability.matchedProviderCount}',
-      );
-      if (isCustomerTest) {
+      if (fixedPriceOrder == null) {
+        final availability = await ServiceAvailabilityService()
+            .checkCustomerServiceAvailability(
+              city: intakeState.city!.trim(),
+              district: intakeState.district!.trim(),
+              neighborhood: intakeState.neighborhood?.trim(),
+              categoryId: categoryId,
+              categoryName: intakeState.categoryConfig.label,
+              serviceId: serviceId.isEmpty ? null : serviceId,
+              serviceName: serviceName.isEmpty ? null : serviceName,
+              requiresDiscovery: requiresDiscovery,
+            );
         debugPrint(
-          'CUSTOMER_TEST_AVAILABILITY_RESULT available=${availability.available} '
-          'reason=${availability.reasonCode} matched=${availability.matchedProviderCount}',
+          'CUSTOMER_JOB_CREATE_AVAILABILITY_RESULT '
+          'available=${availability.available} reason=${availability.reasonCode} '
+          'matched=${availability.matchedProviderCount}',
         );
-        debugPrint(
-          'CUSTOMER_TEST_PROVIDER_MATCH_COUNT count=${availability.matchedProviderCount}',
-        );
-      }
-      if (!availability.available) {
-        debugPrint(
-          'JOB_CREATION_BLOCKED_UNAVAILABLE_LOCATION_CATEGORY '
-          'city=${intakeState.city} district=${intakeState.district} '
-          'category=${intakeState.categoryConfig.label} requiresDiscovery=$requiresDiscovery '
-          'reason=${availability.reasonCode}',
-        );
-        final isSandboxTest = customer.isTestAccount == true;
-        final sandboxBypassAllowed =
-            isSandboxTest &&
-            !requiresDiscovery &&
-            availability.reasonCode == ServiceAvailabilityReasonCode.noProvider;
-        if (sandboxBypassAllowed) {
+        if (isCustomerTest) {
           debugPrint(
-            'CUSTOMER_CREATE_SANDBOX_AVAILABILITY_BYPASS '
+            'CUSTOMER_TEST_AVAILABILITY_RESULT available=${availability.available} '
+            'reason=${availability.reasonCode} matched=${availability.matchedProviderCount}',
+          );
+          debugPrint(
+            'CUSTOMER_TEST_PROVIDER_MATCH_COUNT count=${availability.matchedProviderCount}',
+          );
+        }
+        if (!availability.available) {
+          debugPrint(
+            'JOB_CREATION_BLOCKED_UNAVAILABLE_LOCATION_CATEGORY '
+            'city=${intakeState.city} district=${intakeState.district} '
+            'category=${intakeState.categoryConfig.label} requiresDiscovery=$requiresDiscovery '
             'reason=${availability.reasonCode}',
           );
-        } else if (availability.reasonCode ==
-            ServiceAvailabilityReasonCode.callableUnavailable) {
-          throw Exception(
-            availability.message ??
-                ServiceAvailabilityResponse.technicalUnavailableMessage,
-          );
-        } else if (availability.reasonCode ==
-            ServiceAvailabilityReasonCode.marketClosed) {
-          throw Exception(
-            availability.message ??
-                ServiceAvailabilityResponse.marketClosedMessage,
-          );
-        } else {
-          throw Exception(
-            availability.message ??
-                ServiceAvailabilityResult.unavailableMessage,
-          );
+          final isSandboxTest = customer.isTestAccount == true;
+          final sandboxBypassAllowed =
+              isSandboxTest &&
+              !requiresDiscovery &&
+              availability.reasonCode == ServiceAvailabilityReasonCode.noProvider;
+          if (sandboxBypassAllowed) {
+            debugPrint(
+              'CUSTOMER_CREATE_SANDBOX_AVAILABILITY_BYPASS '
+              'reason=${availability.reasonCode}',
+            );
+          } else if (availability.reasonCode ==
+              ServiceAvailabilityReasonCode.callableUnavailable) {
+            throw Exception(
+              availability.message ??
+                  ServiceAvailabilityResponse.technicalUnavailableMessage,
+            );
+          } else if (availability.reasonCode ==
+              ServiceAvailabilityReasonCode.marketClosed) {
+            throw Exception(
+              availability.message ??
+                  ServiceAvailabilityResponse.marketClosedMessage,
+            );
+          } else {
+            throw Exception(
+              availability.message ??
+                  ServiceAvailabilityResult.unavailableMessage,
+            );
+          }
         }
       }
 
@@ -1437,6 +1442,8 @@ class FirestoreService {
         'discoveryData': intakeState.buildAnswersPayload(),
         'requiresDiscovery': requiresDiscovery,
         if (intakeState.cleanzaManaged) 'cleanzaManaged': true,
+        if (fixedPriceOrder != null)
+          'fixedPriceOrder': fixedPriceOrder.toPayload(),
         'discoveryType': flowDecision.discoveryType.key,
         'requestType': flowDecision.requestType.key,
         'routingDecision': flowDecision.toRoutingDecisionMap(),

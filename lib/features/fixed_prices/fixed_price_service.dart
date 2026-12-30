@@ -2,6 +2,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'fixed_price_models.dart';
+import 'fixed_price_order.dart';
 
 final fixedPriceServiceProvider = Provider<FixedPriceService>((ref) => FixedPriceService());
 
@@ -66,4 +67,29 @@ class FixedPriceService {
 
   Future<PublicProviderPrices> publicPrices(String providerId) async =>
       PublicProviderPrices.fromMap(await _call('getPublicProviderProfile', {'providerId': providerId}));
+
+  /// What the customer pays for the whole basket, service fee counted once.
+  Future<num> quoteOrder({
+    required String providerId,
+    required String district,
+    required Map<String, int> quantities,
+  }) async {
+    final answer = await _call('quoteFixedPriceOrder', {
+      'providerId': providerId,
+      'district': district,
+      'items': FixedPriceOrderDraft.itemsOf(quantities),
+    });
+    return answer['total'] as num;
+  }
+
+  /// The usta's orders that still wait for them or for the payment.
+  Future<ProviderFixedOrders> myOrders() async =>
+      ProviderFixedOrders.fromMap(await _call('listMyFixedPriceOrders'));
+
+  /// [declineReason] null = approve.
+  Future<void> respondToOrder(String jobId, {String? declineReason}) => _call('respondFixedPriceOrder', {
+        'jobId': jobId,
+        'accept': declineReason == null,
+        if (declineReason != null) 'reason': declineReason,
+      });
 }

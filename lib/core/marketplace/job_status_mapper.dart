@@ -345,6 +345,14 @@ class JobStatusMapper {
       }
     }
     final status = job != null ? resolveStatus(job) : normalize(raw);
+    // Ordered at one usta's fixed price: nobody else is asked for an offer.
+    if (job != null &&
+        job.isFixedPriceOrder &&
+        JobStatusValue.openForOffers.contains(status)) {
+      return job.offerCount > 0
+          ? 'Ustanız onayladı, ödemenizi bekliyor'
+          : 'Ustanızın onayı bekleniyor';
+    }
     switch (status) {
       case JobStatusValue.draft:
         return 'Taslak';

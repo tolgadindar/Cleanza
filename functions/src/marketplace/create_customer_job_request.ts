@@ -28,6 +28,7 @@ import {
   buildProjectDeskJobPatch,
   classifyProjectRisk,
 } from './project_desk_core';
+import { FIXED_PRICE_ORDERS, prepareFixedPriceOrder } from './fixed_price_orders';
 import { resolveCustomerJobCreateSandboxContext } from './customer_job_create_sandbox_context';
 import { createJobRateLimitForUser } from '../test_accounts/approved_sandbox_test_policy';
 
@@ -426,6 +427,16 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
     phoneVerified = true;
   }
 
+  // An order at an usta's fixed price: the usta is asked at once, so no draft without a proven phone.
+  const isFixedPriceOrder = input.fixedPriceOrder != null;
+  if (isFixedPriceOrder && !phoneVerified) {
+    throwJobCreateError('failed-precondition', {
+      reasonCode: 'phone_verification_required',
+      message: 'Sipariş vermek için telefon numaranızı doğrulayın.',
+      ...ctx,
+    });
+  }
+
   const jobId = String(input.jobId ?? '').trim() || adminFirestore().collection('jobs').doc().id;
 
   console.log('CUSTOMER_CREATE_DEBUG_LOCATION', { city, district, neighborhood });
@@ -483,7 +494,22 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
   }
 
   const media = validateMedia(input.media);
-  const availability = await resolveServiceAvailability({
+  const fixedPrice = isFixedPriceOrder
+    ? await prepareFixedPriceOrder({
+        jobId,
+        customerId: uid,
+        customer: user,
+        city,
+        district,
+        neighborhood,
+        testRunId: sandbox.jobSandboxTestRunId,
+        raw: input.fixedPriceOrder,
+      })
+    : null;
+  // The usta of an order is already known and checked, so there is nobody to look for.
+  const availability = fixedPrice
+    ? { available: true, reasonCode: 'available', message: null, requiresDiscovery: false, matchedProviderIds: [], matchedProviderCount: 1 }
+    : await resolveServiceAvailability({
     city,
     district,
     neighborhood,
@@ -544,7 +570,7 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
   }
 
   const requiresDiscovery =
-    clientRequiresDiscovery || availability.requiresDiscovery;
+    !fixedPrice && (clientRequiresDiscovery || availability.requiresDiscovery);
   const publicLocation = buildPublicLocationText({ city, district, neighborhood });
   // Assisted-booking override (18 Kasım 2026, Tolga'nın talimatı): server-verified
   // per-account flag, never a client-supplied one — only the one account this was
@@ -675,11 +701,13 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
     requiresSiteInspection: input.requiresSiteInspection === true,
     commercialProperty: input.commercialProperty === true,
   });
-  Object.assign(publicPayload, buildProjectDeskJobPatch(projectRisk));
-  // Applied last so no earlier patch can re-open a managed job to providers.
+  if (!fixedPrice) Object.assign(publicPayload, buildProjectDeskJobPatch(projectRisk));
+  // Applied last so no earlier patch can re-open a managed job or an order to providers.
   Object.assign(
     publicPayload,
-    cleanzaManagedJobPatch(input.cleanzaManaged, user.assistedBookingEnabled === true),
+    fixedPrice
+      ? fixedPrice.jobPatch
+      : cleanzaManagedJobPatch(input.cleanzaManaged, user.assistedBookingEnabled === true),
   );
   const effectiveStatus = String(publicPayload.status ?? initialStatus);
   const effectiveOfferStatus = String(publicPayload.offerStatus ?? offerStatus);
@@ -728,6 +756,7 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
       userId: uid,
       updatedAt: FieldValueForUser.serverTimestamp(),
     });
+    if (fixedPrice) batch.set(adminFirestore().collection(FIXED_PRICE_ORDERS).doc(jobId), fixedPrice.order);
     await batch.commit();
   } catch (error) {
     console.error('JOB_DOC_CREATE_FAILED', { jobId, error });
@@ -763,7 +792,7 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
     matchedProviderCount: availability.matchedProviderCount,
     reasonCode: 'available',
     projectClassification: projectRisk.classification,
-    projectDeskReview: projectRisk.marketplaceBlocked,
+    projectDeskReview: !fixedPrice && projectRisk.marketplaceBlocked,
   };
 }
 

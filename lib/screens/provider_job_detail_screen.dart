@@ -64,6 +64,7 @@ import 'provider_discovery_active_screen.dart';
 import 'contract_screen.dart';
 import '../widgets/assistant/cleanza_assistant_launcher.dart';
 import '../widgets/assistant/cleanza_assistant_role.dart';
+import '../features/fixed_prices/provider_fixed_orders_screen.dart';
 import '../features/products/screens/seller_product_orders_screen.dart';
 
 class ProviderJobDetailScreen extends ConsumerStatefulWidget {
@@ -630,6 +631,13 @@ class _ProviderJobDetailScreenState
         // Ürün + montaj siparişinin kendi satıcı ekranı var.
         if (job.isProductInstallOrder) {
           return SellerProductOrderDetailScreen(jobId: job.id);
+        }
+        // Approved or refused on its own page; the price is not an offer to edit.
+        if (job.isFixedPriceOrder &&
+            JobStatusValue.openForOffers.contains(
+              JobStatusMapper.resolveStatus(job),
+            )) {
+          return const ProviderFixedOrdersScreen();
         }
         return _buildJobDetail(context, ref, job);
       },

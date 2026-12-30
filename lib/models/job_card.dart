@@ -135,6 +135,10 @@ class JobCard {
   /// `product_install` = Ürün + Montaj siparişi (teklifsiz, satıcıya doğrudan
   /// atanmış). Bu işler kendi ekranlarında gösterilir (lib/features/products).
   final String? jobKind;
+
+  /// Ordered at an usta's fixed price: that usta approves first, then the
+  /// customer pays (server-written, functions/src/marketplace/fixed_price_orders.ts).
+  final bool isFixedPriceOrder;
   bool get isProductInstallOrder => jobKind == 'product_install';
 
   /// Booked by Cleanza's own account, so staff may invite one usta
@@ -309,6 +313,7 @@ class JobCard {
     this.dispatchedToInternalTeam = false,
     this.cleanzaManaged = false,
     this.jobKind,
+    this.isFixedPriceOrder = false,
     this.cleanzaOperationalJob = false,
     this.invitedProviderId,
     this.physicalDiscoveryRequested = false,
@@ -726,6 +731,7 @@ class JobCard {
       dispatchedToInternalTeam: map['dispatchedToInternalTeam'] as bool? ?? false,
       cleanzaManaged: map['cleanzaManaged'] == true,
       jobKind: map['jobKind']?.toString(),
+      isFixedPriceOrder: map['fixedPriceOrder'] is Map,
       cleanzaOperationalJob: map['cleanzaOperationalJob'] == true,
       invitedProviderId: map['invitedProviderId']?.toString(),
       physicalDiscoveryRequested:
@@ -1332,6 +1338,7 @@ class JobCard {
           dispatchedToInternalTeam ?? this.dispatchedToInternalTeam,
       cleanzaManaged: cleanzaManaged ?? this.cleanzaManaged,
       jobKind: jobKind,
+      isFixedPriceOrder: isFixedPriceOrder,
       cleanzaOperationalJob:
           cleanzaOperationalJob ?? this.cleanzaOperationalJob,
       invitedProviderId: invitedProviderId ?? this.invitedProviderId,

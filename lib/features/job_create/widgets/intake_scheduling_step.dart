@@ -20,7 +20,11 @@ class IntakeSchedulingStep extends StatelessWidget {
     required this.onPreferredTimeRangeChanged,
     required this.onAlternativeDateChanged,
     required this.onAlternativeTimeRangeChanged,
+    this.isFixedPriceOrder = false,
   });
+
+  /// The usta has a day to answer: no request type and no "today".
+  final bool isFixedPriceOrder;
 
   static const urgencyOptions = [
     IntakeOption(id: 'planli', label: 'Planlı İş'),
@@ -70,7 +74,11 @@ class IntakeSchedulingStep extends StatelessWidget {
     required ValueChanged<DateTime?> onPicked,
   }) async {
     final now = DateTime.now();
-    final first = DateTime(now.year, now.month, now.day);
+    final first = DateTime(
+      now.year,
+      now.month,
+      now.day + (isFixedPriceOrder ? 1 : 0),
+    );
     final last = first.add(const Duration(days: 90));
     final picked = await showDatePicker(
       context: context,
@@ -109,12 +117,13 @@ class IntakeSchedulingStep extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        IntakeOptionPicker(
-          label: 'Talep türü',
-          options: urgencyOptions,
-          selectedId: urgency,
-          onSelected: onUrgencyChanged,
-        ),
+        if (!isFixedPriceOrder)
+          IntakeOptionPicker(
+            label: 'Talep türü',
+            options: urgencyOptions,
+            selectedId: urgency,
+            onSelected: onUrgencyChanged,
+          ),
         if (_isPriceResearch) ...[
           const SizedBox(height: 16),
           Text(
@@ -131,7 +140,12 @@ class IntakeSchedulingStep extends StatelessWidget {
           const SizedBox(height: 16),
           IntakeOptionPicker(
             label: 'Tercih edilen tarih',
-            options: dateOptions,
+            options: isFixedPriceOrder
+                ? [
+                    for (final option in dateOptions)
+                      if (option.id != 'today') option,
+                  ]
+                : dateOptions,
             selectedId: preferredDateType,
             onSelected: onPreferredDateTypeChanged,
           ),

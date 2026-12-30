@@ -183,9 +183,9 @@ function fixedPriceCatalog() {
  * "cheapest" label: the range a customer sees is the first and last offer.
  */
 function compareFixedPrices(params) {
-    const { ustas, jobId, city, district, config } = params;
+    const { ustas, jobId, city, district, config, forTest = false } = params;
     const priced = ustas
-        .filter(({ user, saved }) => saved.city === city && user.isTestAccount !== true)
+        .filter(({ user, saved }) => saved.city === city && (user.isTestAccount === true) === forTest)
         .map(({ providerId, user, saved }) => ({ saved, profile: publicProviderProfile(providerId, user, saved, config) }))
         .filter(({ profile }) => profile.services.some((service) => service.jobs.some((job) => job.id === jobId)));
     const offers = priced

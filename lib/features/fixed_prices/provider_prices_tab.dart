@@ -8,6 +8,7 @@ import '../products/product_marketplace_models.dart' show formatTry;
 import '../products/widgets/product_ui.dart';
 import '../products/widgets/provider_products_section.dart';
 import 'fixed_price_models.dart';
+import 'fixed_price_order_screen.dart';
 import 'fixed_price_service.dart';
 
 /// The "Fiyatlar" tab of an usta's profile: customer totals per district, then
@@ -76,6 +77,12 @@ class _ProviderPricesTabState extends ConsumerState<ProviderPricesTab> with Auto
     );
   }
 
+  bool _canOrder(PublicProviderPrices p, String district, String jobId) =>
+      !widget.isPreview &&
+      p.order != null &&
+      p.order!.districts.contains(district) &&
+      p.order!.questions.containsKey(jobId);
+
   Widget _list(PublicProviderPrices p, String? home) {
     final style = Theme.of(context).textTheme.bodyLarge!.copyWith(color: AppTheme.textCream);
     final wanted = _district ?? home;
@@ -118,6 +125,25 @@ class _ProviderPricesTabState extends ConsumerState<ProviderPricesTab> with Auto
                   const SizedBox(height: 8),
                   mutedText('Dahil: ${job.includes}'),
                   mutedText('Hariç: ${job.excludes}'),
+                  if (_canOrder(p, district, job.id)) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => FixedPriceOrderScreen(
+                              providerId: widget.providerId,
+                              prices: p,
+                              district: district,
+                              firstJobId: job.id,
+                            ),
+                          ),
+                        ),
+                        child: const Text('Bu fiyata sipariş ver'),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

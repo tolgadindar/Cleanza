@@ -51,6 +51,7 @@ const phone_identity_registry_1 = require("../identity/phone_identity_registry")
 const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
 const app_check_policy_1 = require("../security/app_check_policy");
 const project_desk_core_1 = require("./project_desk_core");
+const fixed_price_orders_1 = require("./fixed_price_orders");
 const customer_job_create_sandbox_context_1 = require("./customer_job_create_sandbox_context");
 const approved_sandbox_test_policy_1 = require("../test_accounts/approved_sandbox_test_policy");
 const INTAKE_FIELD_KEYS = new Set([
@@ -422,6 +423,15 @@ async function handleCreateCustomerJobRequest(request) {
         await (0, phone_verification_core_1.assertCustomerCanPublishJob)(uid, request.auth?.token?.phone_number ?? undefined, { isEmergency });
         phoneVerified = true;
     }
+    // An order at an usta's fixed price: the usta is asked at once, so no draft without a proven phone.
+    const isFixedPriceOrder = input.fixedPriceOrder != null;
+    if (isFixedPriceOrder && !phoneVerified) {
+        (0, job_create_errors_1.throwJobCreateError)('failed-precondition', {
+            reasonCode: 'phone_verification_required',
+            message: 'Sipariş vermek için telefon numaranızı doğrulayın.',
+            ...ctx,
+        });
+    }
     const jobId = String(input.jobId ?? '').trim() || (0, admin_sdk_1.adminFirestore)().collection('jobs').doc().id;
     console.log('CUSTOMER_CREATE_DEBUG_LOCATION', { city, district, neighborhood });
     console.log('CUSTOMER_CREATE_DEBUG_CATEGORY', { categoryId, categoryName });
@@ -476,24 +486,39 @@ async function handleCreateCustomerJobRequest(request) {
         });
     }
     const media = validateMedia(input.media);
-    const availability = await (0, resolve_service_availability_1.resolveServiceAvailability)({
-        city,
-        district,
-        neighborhood,
-        categoryId: categoryId || categoryName,
-        categoryName: categoryName || categoryId,
-        serviceId: serviceId || undefined,
-        serviceName: serviceName || undefined,
-        categoryMetadata: input.categoryMetadata && typeof input.categoryMetadata === 'object'
-            ? input.categoryMetadata
-            : null,
-        requiresDiscoveryHint: clientRequiresDiscovery,
-        trace: true,
-        environment: sandbox.sandboxEnvironment,
-        testRunId: sandbox.sandboxTestRunId,
-        skipMarketCheck: true,
-        categoryOverrides: marketCategoryOverrides,
-    });
+    const fixedPrice = isFixedPriceOrder
+        ? await (0, fixed_price_orders_1.prepareFixedPriceOrder)({
+            jobId,
+            customerId: uid,
+            customer: user,
+            city,
+            district,
+            neighborhood,
+            testRunId: sandbox.jobSandboxTestRunId,
+            raw: input.fixedPriceOrder,
+        })
+        : null;
+    // The usta of an order is already known and checked, so there is nobody to look for.
+    const availability = fixedPrice
+        ? { available: true, reasonCode: 'available', message: null, requiresDiscovery: false, matchedProviderIds: [], matchedProviderCount: 1 }
+        : await (0, resolve_service_availability_1.resolveServiceAvailability)({
+            city,
+            district,
+            neighborhood,
+            categoryId: categoryId || categoryName,
+            categoryName: categoryName || categoryId,
+            serviceId: serviceId || undefined,
+            serviceName: serviceName || undefined,
+            categoryMetadata: input.categoryMetadata && typeof input.categoryMetadata === 'object'
+                ? input.categoryMetadata
+                : null,
+            requiresDiscoveryHint: clientRequiresDiscovery,
+            trace: true,
+            environment: sandbox.sandboxEnvironment,
+            testRunId: sandbox.sandboxTestRunId,
+            skipMarketCheck: true,
+            categoryOverrides: marketCategoryOverrides,
+        });
     console.log('CUSTOMER_CREATE_DEBUG_MATCHED_PROVIDERS', {
         count: availability.matchedProviderIds.length,
         ids: availability.matchedProviderIds,
@@ -527,7 +552,7 @@ async function handleCreateCustomerJobRequest(request) {
             reasonCode: availability.reasonCode,
         });
     }
-    const requiresDiscovery = clientRequiresDiscovery || availability.requiresDiscovery;
+    const requiresDiscovery = !fixedPrice && (clientRequiresDiscovery || availability.requiresDiscovery);
     const publicLocation = (0, job_private_data_1.buildPublicLocationText)({ city, district, neighborhood });
     // Assisted-booking override (18 Kasım 2026, Tolga'nın talimatı): server-verified
     // per-account flag, never a client-supplied one — only the one account this was
@@ -652,9 +677,12 @@ async function handleCreateCustomerJobRequest(request) {
         requiresSiteInspection: input.requiresSiteInspection === true,
         commercialProperty: input.commercialProperty === true,
     });
-    Object.assign(publicPayload, (0, project_desk_core_1.buildProjectDeskJobPatch)(projectRisk));
-    // Applied last so no earlier patch can re-open a managed job to providers.
-    Object.assign(publicPayload, cleanzaManagedJobPatch(input.cleanzaManaged, user.assistedBookingEnabled === true));
+    if (!fixedPrice)
+        Object.assign(publicPayload, (0, project_desk_core_1.buildProjectDeskJobPatch)(projectRisk));
+    // Applied last so no earlier patch can re-open a managed job or an order to providers.
+    Object.assign(publicPayload, fixedPrice
+        ? fixedPrice.jobPatch
+        : cleanzaManagedJobPatch(input.cleanzaManaged, user.assistedBookingEnabled === true));
     const effectiveStatus = String(publicPayload.status ?? initialStatus);
     const effectiveOfferStatus = String(publicPayload.offerStatus ?? offerStatus);
     const privatePayload = (0, job_private_data_1.extractPrivateCustomerData)(publicPayload, uid);
@@ -696,6 +724,8 @@ async function handleCreateCustomerJobRequest(request) {
             userId: uid,
             updatedAt: FieldValueForUser.serverTimestamp(),
         });
+        if (fixedPrice)
+            batch.set((0, admin_sdk_1.adminFirestore)().collection(fixed_price_orders_1.FIXED_PRICE_ORDERS).doc(jobId), fixedPrice.order);
         await batch.commit();
     }
     catch (error) {
@@ -729,7 +759,7 @@ async function handleCreateCustomerJobRequest(request) {
         matchedProviderCount: availability.matchedProviderCount,
         reasonCode: 'available',
         projectClassification: projectRisk.classification,
-        projectDeskReview: projectRisk.marketplaceBlocked,
+        projectDeskReview: !fixedPrice && projectRisk.marketplaceBlocked,
     };
 }
 exports.createCustomerJobRequest = (0, https_1.onCall)({ region: 'us-central1' }, async (request) => {

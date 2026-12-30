@@ -14,6 +14,34 @@ class JobIntakeFlow {
 
   static const int maxQuestionsPerScreen = 6;
 
+  /// An order at an usta's fixed price: the jobs and their questions were
+  /// answered on the order screen (lib/features/fixed_prices/).
+  static const List<WizardStepDefinition> fixedPriceOrderSteps = [
+    WizardStepDefinition(
+      kind: WizardStepKind.media,
+      title: 'İşin yapılacağı yerin fotoğrafını ekle',
+      helperText:
+          'Usta fotoğrafa bakıp siparişi onaylar. En az 1 fotoğraf veya video eklemelisin.',
+    ),
+    WizardStepDefinition(
+      kind: WizardStepKind.scheduling,
+      title: 'Ne zaman yapılmalı?',
+      helperText:
+          'Ustanın yanıt vermek için 24 saati var; tarihi buna göre seç.',
+    ),
+    WizardStepDefinition(
+      kind: WizardStepKind.locationAddress,
+      title: 'İş nerede yapılacak?',
+      helperText: 'Kayıtlı adreslerinden birini seç veya yeni adres ekle.',
+    ),
+    WizardStepDefinition(
+      kind: WizardStepKind.summary,
+      title: 'Siparişini kontrol et',
+      helperText:
+          'Şimdi ödeme alınmaz. Usta onaylayınca haber veririz, o zaman ödersin.',
+    ),
+  ];
+
   static List<WizardStepDefinition> buildSteps({
     required JobIntakeCategoryConfig config,
     bool includeCategoryStep = false,
