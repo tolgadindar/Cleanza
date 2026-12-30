@@ -155,10 +155,14 @@ class FixedPriceEntry {
     required this.prices,
     required this.fees,
     required this.confirmedAt,
+    this.sawReminder = false,
+    this.openedFromReminder = false,
+    this.completedAfterReminder = false,
   });
 
   factory FixedPriceEntry.fromMap(Map<dynamic, dynamic> map) {
     final confirmedAtMs = map['confirmedAtMs'] as num?;
+    final reminder = map['reminder'] as Map? ?? const {};
     return FixedPriceEntry(
       providerId: '${map['providerId']}',
       name: '${map['name']}',
@@ -170,6 +174,9 @@ class FixedPriceEntry {
       fees: {for (final f in map['fees'] as List) '${f['district']}': f['amount'] as num},
       confirmedAt:
           confirmedAtMs == null ? null : DateTime.fromMillisecondsSinceEpoch(confirmedAtMs.toInt()),
+      sawReminder: reminder['seen'] == true,
+      openedFromReminder: reminder['opened'] == true,
+      completedAfterReminder: reminder['completed'] == true,
     );
   }
 
@@ -185,6 +192,12 @@ class FixedPriceEntry {
   final Map<String, num> fees;
   final DateTime? confirmedAt;
 
+  /// The home page card "Ustam, fiyatlarını belirle": seen, tapped, and prices
+  /// finished after seeing it.
+  final bool sawReminder;
+  final bool openedFromReminder;
+  final bool completedAfterReminder;
+
   /// What the usta still has to fill in.
   String get summary => switch (status) {
         FixedPriceStatus.ready => '$jobCount işten ${prices.length} fiyat, ${fees.length} ilçe',
@@ -193,6 +206,31 @@ class FixedPriceEntry {
             : '${prices.length} iş fiyatı var, ilçe servis ücreti yok',
         FixedPriceStatus.none => 'Yazabileceği $jobCount iş var',
       };
+}
+
+/// Which entry the usta's home page card asks for; decided on the server.
+enum FixedPriceStep { start, jobs, fees }
+
+class FixedPriceReminder {
+  const FixedPriceReminder({this.step, this.jobCount = 0, this.feeCount = 0, this.againIn});
+
+  factory FixedPriceReminder.fromMap(Map<dynamic, dynamic> map) {
+    final againInMs = map['againInMs'] as num?;
+    return FixedPriceReminder(
+      step: map['show'] == true ? FixedPriceStep.values.byName('${map['step']}') : null,
+      jobCount: (map['jobCount'] as num? ?? 0).toInt(),
+      feeCount: (map['feeCount'] as num? ?? 0).toInt(),
+      againIn: againInMs == null ? null : Duration(milliseconds: againInMs.ceil()),
+    );
+  }
+
+  /// Null: no card.
+  final FixedPriceStep? step;
+  final int jobCount;
+  final int feeCount;
+
+  /// Closed by the usta: when to ask the server again.
+  final Duration? againIn;
 }
 
 /// A typed amount in whole lira; null when it is not one.

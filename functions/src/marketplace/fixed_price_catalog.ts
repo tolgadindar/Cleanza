@@ -15,6 +15,7 @@ import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
 import {
   compareFixedPrices,
+  FIXED_PRICE_REMINDER_PAUSE_MS,
   FIXED_PRICE_TERMS,
   FIXED_PRICE_TERMS_VERSION,
   FixedPriceEntry,
@@ -22,7 +23,9 @@ import {
   fixedPriceEntry,
   fixedPriceJob,
   fixedPriceJobsFor,
+  fixedPriceProgress,
   MAX_JOB_SUGGESTION_LENGTH,
+  missingFixedPriceStep,
   normalizeFixedPrices,
   normalizeServiceFees,
   pricesToConfirm,
@@ -34,6 +37,11 @@ import { productCity, productDistricts } from './product_order_core';
 type Json = Record<string, unknown>;
 const db = () => adminFirestore();
 const priceRef = (uid: string) => db().collection('providerFixedPrices').doc(uid);
+/** Server only, like the prices: first shown / opened and last dismissed time of the home page card. */
+const reminderRef = (uid: string) => db().collection('fixedPriceReminders').doc(uid);
+
+const millis = (value: unknown): number | null =>
+  (value as { toMillis?: () => number } | null | undefined)?.toMillis?.() ?? null;
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
@@ -102,6 +110,14 @@ export async function setMyFixedPricesHandler(request: CallableRequest<Json>) {
     if (ask.length > 0) return { ok: false as const, confirmJobIds: ask };
     const ts = adminFieldValue().serverTimestamp();
     const isTestData = user.isTestAccount === true;
+    const step = (doc: { prices: Record<string, number>; fees: Record<string, number> }) => {
+      const { jobCount, feeCount } = fixedPriceProgress(user, doc);
+      return missingFixedPriceStep(jobCount, feeCount);
+    };
+    // A list that was already complete before this field existed was completed at its last save.
+    const completedBefore = before.completedAt
+      ?? (step({ prices: amounts(before.prices), fees: amounts(before.fees) }) === null ? before.confirmedAt : null)
+      ?? null;
     // Whole record on purpose: a job or district left out is taken away.
     tx.set(priceRef(uid), {
       providerId: uid,
@@ -114,6 +130,7 @@ export async function setMyFixedPricesHandler(request: CallableRequest<Json>) {
       termsAcceptedAt: termsKnown ? before.termsAcceptedAt ?? ts : ts,
       // Every save confirms the whole list; the stale-price reminder counts from here.
       confirmedAt: ts,
+      completedAt: completedBefore ?? (step({ prices, fees }) === null ? ts : null),
       createdAt: before.createdAt ?? ts,
       updatedAt: ts,
       isTestData,
@@ -121,6 +138,46 @@ export async function setMyFixedPricesHandler(request: CallableRequest<Json>) {
     });
     return { ok: true as const, jobCount: Object.keys(prices).length, districtCount: Object.keys(fees).length };
   });
+}
+
+/**
+ * The card on the usta's home page that asks for the missing prices. The pause
+ * after closing it is kept here, so it is the same on the phone and the web.
+ * `event` records what the usta did; without one the call only reads.
+ */
+export async function fixedPriceReminderHandler(request: CallableRequest<Json>) {
+  const uid = requireUid(request);
+  const event = text(request.data?.event);
+  if (event && !['shown', 'opened', 'dismissed'].includes(event)) {
+    throw new HttpsError('invalid-argument', 'Bilinmeyen işlem.');
+  }
+  const [user, priceSnap] = await Promise.all([loadUser(uid), priceRef(uid).get()]);
+  const saved = priceSnap.data() ?? {};
+  const { jobCount, feeCount } = fixedPriceProgress(user, { prices: amounts(saved.prices), fees: amounts(saved.fees) });
+  const step = fixedPriceJobsFor(user).length === 0 ? null : missingFixedPriceStep(jobCount, feeCount);
+  if (!step) return { show: false as const };
+
+  if (event) {
+    await assertUserRateLimit({ subjectId: uid, action: 'fixedPriceReminder', ...RATE_LIMITS.fixedPriceReminder });
+    await db().runTransaction(async (tx) => {
+      const before = (await tx.get(reminderRef(uid))).data() ?? {};
+      const ts = adminFieldValue().serverTimestamp();
+      tx.set(reminderRef(uid), {
+        ...before,
+        providerId: uid,
+        shownAt: before.shownAt ?? ts,
+        ...(event === 'opened' ? { openedAt: before.openedAt ?? ts } : {}),
+        ...(event === 'dismissed' ? { dismissedAt: ts } : {}),
+        isTestData: user.isTestAccount === true,
+      });
+    });
+    return { ok: true as const };
+  }
+
+  const reminder = (await reminderRef(uid).get()).data() ?? {};
+  const pauseLeft = (millis(reminder.dismissedAt) ?? 0) + FIXED_PRICE_REMINDER_PAUSE_MS - Date.now();
+  if (pauseLeft > 0) return { show: false as const, againInMs: pauseLeft };
+  return { show: true as const, step, jobCount, feeCount };
 }
 
 /** "My job is not on the list": the team decides whether it is added. */
@@ -206,11 +263,13 @@ export async function listProviderFixedPricesHandler(request: CallableRequest<Js
   requireUid(request);
   assertStaffPermission(await loadStaffContext(request), 'providers.read');
   const users = db().collection('users');
-  const [byType, byFlag, saved] = await Promise.all([
+  const [byType, byFlag, saved, cards] = await Promise.all([
     users.where('userType', '==', 'provider').get(),
     users.where('isProvider', '==', true).get(),
     db().collection('providerFixedPrices').get(),
+    db().collection('fixedPriceReminders').get(),
   ]);
+  const cardById = new Map(cards.docs.map((doc) => [doc.id, doc.data()]));
   const savedById = new Map(saved.docs.map((doc) => [doc.id, doc.data()]));
   const userById = new Map([...byType.docs, ...byFlag.docs].map((doc) => [doc.id, doc.data()]));
   const ustas: FixedPriceEntry[] = [];
@@ -220,8 +279,12 @@ export async function listProviderFixedPricesHandler(request: CallableRequest<Js
       city: doc.city,
       prices: amounts(doc.prices),
       fees: amounts(doc.fees),
-      confirmedAtMs: doc.confirmedAt?.toMillis?.() ?? null,
-    } : null);
+      confirmedAtMs: millis(doc.confirmedAt),
+    } : null, {
+      shownAtMs: millis(cardById.get(uid)?.shownAt),
+      openedAtMs: millis(cardById.get(uid)?.openedAt),
+      completedAtMs: millis(doc?.completedAt),
+    });
     if (entry) ustas.push(entry);
   }
   return { ustas: ustas.sort((a, b) => a.name.localeCompare(b.name, 'tr')) };
@@ -229,6 +292,7 @@ export async function listProviderFixedPricesHandler(request: CallableRequest<Js
 
 export const getMyFixedPrices = onCall({ enforceAppCheck: true }, getMyFixedPricesHandler);
 export const setMyFixedPrices = onCall({ enforceAppCheck: true }, setMyFixedPricesHandler);
+export const fixedPriceReminder = onCall({ enforceAppCheck: true }, fixedPriceReminderHandler);
 export const suggestFixedPriceJob = onCall({ enforceAppCheck: true }, suggestFixedPriceJobHandler);
 export const getPublicProviderProfile = onCall({ enforceAppCheck: true }, getPublicProviderProfileHandler);
 export const getFixedPriceComparison = onCall({ enforceAppCheck: true }, getFixedPriceComparisonHandler);

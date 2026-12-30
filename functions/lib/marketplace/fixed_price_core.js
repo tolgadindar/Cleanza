@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.FIXED_PRICE_TERMS = exports.FIXED_PRICE_TERMS_VERSION = exports.MAX_JOB_SUGGESTION_LENGTH = exports.MAX_SERVICE_FEE = exports.MAX_FIXED_PRICE = void 0;
+exports.FIXED_PRICE_REMINDER_PAUSE_MS = exports.FIXED_PRICE_TERMS = exports.FIXED_PRICE_TERMS_VERSION = exports.MAX_JOB_SUGGESTION_LENGTH = exports.MAX_SERVICE_FEE = exports.MAX_FIXED_PRICE = void 0;
 exports.fixedPriceJob = fixedPriceJob;
 exports.fixedPriceJobsFor = fixedPriceJobsFor;
 exports.normalizeFixedPrices = normalizeFixedPrices;
@@ -11,6 +11,8 @@ exports.publicProviderName = publicProviderName;
 exports.publicProviderProfile = publicProviderProfile;
 exports.fixedPriceCatalog = fixedPriceCatalog;
 exports.compareFixedPrices = compareFixedPrices;
+exports.missingFixedPriceStep = missingFixedPriceStep;
+exports.fixedPriceProgress = fixedPriceProgress;
 exports.fixedPriceEntry = fixedPriceEntry;
 /**
  * Fixed prices ustas set for defined jobs (owner decision 2026-12-27): pure
@@ -198,11 +200,27 @@ function compareFixedPrices(params) {
         otherDistricts: offers.length > 0 ? [] : [...others].sort((a, b) => a.localeCompare(b, 'tr')),
     };
 }
+exports.FIXED_PRICE_REMINDER_PAUSE_MS = 24 * 60 * 60 * 1000;
+/** What the usta still has to enter; null once there is a price and a district. */
+function missingFixedPriceStep(jobCount, feeCount) {
+    if (jobCount > 0 && feeCount > 0)
+        return null;
+    if (jobCount > 0)
+        return 'fees';
+    return feeCount > 0 ? 'jobs' : 'start';
+}
+/** The usta's own numbers, a price for a service they left not counted. */
+function fixedPriceProgress(user, saved) {
+    return {
+        jobCount: fixedPriceJobsFor(user).filter((job) => saved.prices[job.id] !== undefined).length,
+        feeCount: Object.keys(saved.fees).length,
+    };
+}
 /**
  * One usta's line in the CRM price list; null for an account that cannot set
  * prices or is a test account. A price for a service the usta left no longer counts.
  */
-function fixedPriceEntry(providerId, user, saved) {
+function fixedPriceEntry(providerId, user, saved, card = { shownAtMs: null, openedAtMs: null, completedAtMs: null }) {
     const jobs = fixedPriceJobsFor(user);
     if (jobs.length === 0 || user.isTestAccount === true)
         return null;
@@ -224,5 +242,12 @@ function fixedPriceEntry(providerId, user, saved) {
         prices,
         fees,
         confirmedAtMs: saved?.confirmedAtMs ?? null,
+        reminder: {
+            seen: card.shownAtMs !== null,
+            opened: card.openedAtMs !== null,
+            // Prices finished before the card existed are not the card's result.
+            completed: filled === 2 && card.shownAtMs !== null && card.completedAtMs !== null
+                && card.completedAtMs >= card.shownAtMs,
+        },
     };
 }
