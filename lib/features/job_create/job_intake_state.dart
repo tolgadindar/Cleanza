@@ -152,14 +152,12 @@ class JobIntakeState {
           step,
         ).where((q) => q.required)) {
           final value = answers[q.id];
-          if (value == null) {
-            return 'Bu bilgi ustanın doğru teklif verebilmesi için zorunlu.';
-          }
-          if (value is List && value.isEmpty) {
-            return 'Bu bilgi ustanın doğru teklif verebilmesi için zorunlu.';
-          }
-          if (value.toString().trim().isEmpty) {
-            return 'Bu bilgi ustanın doğru teklif verebilmesi için zorunlu.';
+          if (value == null ||
+              (value is List && value.isEmpty) ||
+              value.toString().trim().isEmpty) {
+            // Names the question: it can be above or below what is on screen.
+            return 'Bu bilgi ustanın doğru teklif verebilmesi için zorunlu: '
+                '${q.label}';
           }
         }
         return null;
