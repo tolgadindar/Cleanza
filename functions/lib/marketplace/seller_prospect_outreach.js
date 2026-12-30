@@ -59,12 +59,14 @@ exports.SELLER_PROSPECT_SHORT_LINK = 'https://cleanza-app-35ca2.web.app/s';
 /**
  * What Elif says, word for word as the owner approved it on 2026-12-12
  * ("Evet, onaylıyorum": the short 4-sentence opening that hands interested
- * firms to a person). The SMS is the one approved on 2026-12-11. Change any of
- * them only with a new approval.
+ * firms to a person). The SMS is the one approved on 2026-12-11, the İstanbul
+ * and Ankara pitch on 2026-12-30. Change any of them only with a new approval.
  */
 exports.SELLER_PROSPECT_TEXTS = {
     opening: "Merhaba, ben Cleanza'nın yapay zekâ asistanı Elif. {firma} ile mi görüşüyorum? Yarım dakikanızı alabilir miyim?",
     pitch: "Cleanza, İzmir'de dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri.",
+    pitchIstanbul: "Cleanza, dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri. İstanbul'da satıcı ağımızı yeni kuruyoruz.",
+    pitchAnkara: "Cleanza, dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri. Ankara'da satıcı ağımızı yeni kuruyoruz.",
     callbackQuestion: 'Ayrıntıyı yetkili arkadaşımız kısaca anlatsın isteriz; sizi aramasında sakınca var mı?',
     askWhen: 'Hangi saat uygun, kimi sormalıyız?',
     ifYes: 'Teşekkür ederim, arkadaşım belirttiğiniz saatte arayacak. İyi çalışmalar.',
@@ -106,12 +108,13 @@ function spokenFirmName(name) {
 }
 const openingFor = (texts, name) => texts.opening.replace('{firma}', spokenFirmName(name));
 exports.openingFor = openingFor;
+const pitchFor = (texts, province) => province === 'İstanbul' ? texts.pitchIstanbul : province === 'Ankara' ? texts.pitchAnkara : texts.pitch;
 /** Elif's instructions: the approved sentences, quoted, and when to say each. */
-function scriptFor(texts, _category) {
+function scriptFor(texts, _category, province = '') {
     const say = (sentence) => `"${sentence}"`;
     return [
         'Açılış cümlen söylendi: kendini tanıttın, firmayı sordun ve yarım dakika istedin. Tekrar etme.',
-        `Kişi dinlemeyi kabul ederse aynen şunu söyle: ${say(texts.pitch)}`,
+        `Kişi dinlemeyi kabul ederse aynen şunu söyle: ${say(pitchFor(texts, province))}`,
         `Hemen ardından aynen şunu sor: ${say(texts.callbackQuestion)}`,
         `Evet derse aynen şunu sor: ${say(texts.askWhen)} Cevabı dinle, sonra aynen şunu söyle ve görüşmeyi bitir: ${say(texts.ifYes)}`,
         `Hayır derse ya da aranmak istemezse aynen şunu söyle ve görüşmeyi bitir: ${say(texts.ifNo)}`,
@@ -622,7 +625,7 @@ async function callOne(id, settings, texts, nowMs) {
         caseId: claim.caseId,
         targetName: '',
         toNumber: phone,
-        topic: scriptFor(texts, text(claim.current.category)),
+        topic: scriptFor(texts, text(claim.current.category), text(claim.current.province)),
         firstMessage: (0, exports.openingFor)(texts, text(claim.current.name)),
     });
     console.log('SELLER_PROSPECT_CALL', { prospectId: id, attempt: claim.calls.length, placed: placed.ok });

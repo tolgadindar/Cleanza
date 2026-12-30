@@ -159,6 +159,20 @@ describe('seller prospects', () => {
     assert.equal(o.textsApproved(TEXTS), true);
   });
 
+  it('İstanbul and Ankara hear their own approved sentence, everyone else the İzmir one (owner, 2026-12-30)', async () => {
+    const izmir = "Cleanza, İzmir'de dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri.";
+    const istanbul = "Cleanza, dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri. İstanbul'da satıcı ağımızı yeni kuruyoruz.";
+    const ankara = "Cleanza, dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri. Ankara'da satıcı ağımızı yeni kuruyoruz.";
+    await o.importProspects([row(1, { il: 'İstanbul' }), row(2, { il: 'Ankara' }), row(3)], FRI_10 - DAY);
+    enable();
+    await runFor(FRI_10, 60);
+    assert.equal(dialed.length, 3);
+    for (const [n, said] of [[1, istanbul], [2, ankara], [3, izmir]] as const) {
+      const topic = dialed.find((d) => d.toNumber === phoneOf(n))!.topic;
+      for (const pitch of [istanbul, ankara, izmir]) assert.equal(topic.includes(`"${pitch}"`), pitch === said, `${n} ${pitch}`);
+    }
+  });
+
   it('reads the office line; a switchboard number or an unknown category is refused', () => {
     assert.equal(o.normalizeProspect(row(1))?.phone, '+905320001001');
     assert.equal(o.normalizeProspect(row(1, { telefon: '0232 123 45 67' }))?.phone, '+902321234567');

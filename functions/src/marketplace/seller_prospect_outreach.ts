@@ -55,6 +55,9 @@ export type ProspectTexts = {
   /** Elif's first sentence; {firma} is the shop's name. */
   opening: string;
   pitch: string;
+  /** The same sentence for the two cities where the network is new. */
+  pitchIstanbul: string;
+  pitchAnkara: string;
   /** May our colleague call you? */
   callbackQuestion: string;
   /** Asked after a yes: when, and whom to ask for. */
@@ -70,12 +73,14 @@ export type ProspectTexts = {
 /**
  * What Elif says, word for word as the owner approved it on 2026-12-12
  * ("Evet, onaylıyorum": the short 4-sentence opening that hands interested
- * firms to a person). The SMS is the one approved on 2026-12-11. Change any of
- * them only with a new approval.
+ * firms to a person). The SMS is the one approved on 2026-12-11, the İstanbul
+ * and Ankara pitch on 2026-12-30. Change any of them only with a new approval.
  */
 export const SELLER_PROSPECT_TEXTS: ProspectTexts = {
   opening: "Merhaba, ben Cleanza'nın yapay zekâ asistanı Elif. {firma} ile mi görüşüyorum? Yarım dakikanızı alabilir miyim?",
   pitch: "Cleanza, İzmir'de dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri.",
+  pitchIstanbul: "Cleanza, dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri. İstanbul'da satıcı ağımızı yeni kuruyoruz.",
+  pitchAnkara: "Cleanza, dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri. Ankara'da satıcı ağımızı yeni kuruyoruz.",
   callbackQuestion: 'Ayrıntıyı yetkili arkadaşımız kısaca anlatsın isteriz; sizi aramasında sakınca var mı?',
   askWhen: 'Hangi saat uygun, kimi sormalıyız?',
   ifYes: 'Teşekkür ederim, arkadaşım belirttiğiniz saatte arayacak. İyi çalışmalar.',
@@ -121,12 +126,15 @@ export function spokenFirmName(name: string): string {
 
 export const openingFor = (texts: ProspectTexts, name: string) => texts.opening.replace('{firma}', spokenFirmName(name));
 
+const pitchFor = (texts: ProspectTexts, province: string) =>
+  province === 'İstanbul' ? texts.pitchIstanbul : province === 'Ankara' ? texts.pitchAnkara : texts.pitch;
+
 /** Elif's instructions: the approved sentences, quoted, and when to say each. */
-export function scriptFor(texts: ProspectTexts, _category: string): string {
+export function scriptFor(texts: ProspectTexts, _category: string, province = ''): string {
   const say = (sentence: string) => `"${sentence}"`;
   return [
     'Açılış cümlen söylendi: kendini tanıttın, firmayı sordun ve yarım dakika istedin. Tekrar etme.',
-    `Kişi dinlemeyi kabul ederse aynen şunu söyle: ${say(texts.pitch)}`,
+    `Kişi dinlemeyi kabul ederse aynen şunu söyle: ${say(pitchFor(texts, province))}`,
     `Hemen ardından aynen şunu sor: ${say(texts.callbackQuestion)}`,
     `Evet derse aynen şunu sor: ${say(texts.askWhen)} Cevabı dinle, sonra aynen şunu söyle ve görüşmeyi bitir: ${say(texts.ifYes)}`,
     `Hayır derse ya da aranmak istemezse aynen şunu söyle ve görüşmeyi bitir: ${say(texts.ifNo)}`,
@@ -721,7 +729,7 @@ async function callOne(
     caseId: claim.caseId,
     targetName: '',
     toNumber: phone,
-    topic: scriptFor(texts, text(claim.current.category)),
+    topic: scriptFor(texts, text(claim.current.category), text(claim.current.province)),
     firstMessage: openingFor(texts, text(claim.current.name)),
   });
   console.log('SELLER_PROSPECT_CALL', { prospectId: id, attempt: claim.calls.length, placed: placed.ok });
