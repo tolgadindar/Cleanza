@@ -12,6 +12,7 @@
  */
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { assertEnvironmentIsolation } from '../admin/admin_control_center';
 import { separateBuyerOwnerUid } from '../identity/phone_identity_registry';
 import { assertProviderCanSubmitOffer as assertPhoneVerifiedForOffer } from '../identity/phone_verification_core';
 import { assertLegalRequirements, LegalProtectedAction } from '../legal/legal_acceptance_assert';
@@ -22,6 +23,7 @@ import { notifyStaffOfEvent } from '../notifications/staff_alert';
 import { calculateCleanzaPricing, pricingFieldsForCustomer } from '../pricing/cleanza_pricing';
 import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
+import { resolveCustomerJobCreateSandboxContext } from './customer_job_create_sandbox_context';
 import { fixedPriceCustomerTotal, fixedPriceJobsFor, publicProviderName } from './fixed_price_core';
 import {
   checkOrderAnswers,
@@ -134,16 +136,29 @@ function jobService(items: readonly OrderItem[]): Json {
 
 /** The normal offer gate, plus what would break the payment after the usta's yes. */
 async function assertUstaCanTake(providerId: string, usta: Json, job: Json): Promise<void> {
+  if (job.isTestData === true && usta.isTestAccount === true) {
+    // A test usta has no training record and cannot open an iyzico account, so
+    // the full gate would end every trial here. Only the server writes these
+    // markers, and checkout has its own check: no payment starts from this.
+    assertEnvironmentIsolation(usta, 'sandbox', text(job.testRunId));
+    assertNotBusy(usta, text(job.id));
+    return;
+  }
   // The job is hidden from every usta, the chosen one is the exception.
   await assertProviderCanSubmitOffer({ providerId, provider: usta, job: { ...job, visibleToNormalProviders: true } });
   assertPayable(usta, await read('providerFinancePrivate', providerId), text(job.id));
 }
 
-function assertPayable(usta: Json, finance: Json, jobId: string): void {
+function assertNotBusy(usta: Json, jobId: string): void {
   const active = text(usta.activeJobId);
   if (active && active !== jobId) {
     throw new HttpsError('failed-precondition', 'Devam eden bir işiniz var. Onu bitirince bu siparişi onaylayabilirsiniz.');
   }
+}
+
+function assertPayable(usta: Json, finance: Json, jobId: string): void {
+  assertNotBusy(usta, jobId);
+  if (usta.isTestAccount === true) return; // see assertUstaCanTake
   // Without an iyzico account the customer could not pay (seen 2026-10-03).
   if (!text(finance.subMerchantKey)) {
     throw new HttpsError('failed-precondition', 'Ödeme hesabınız hazır değil. Önce IBAN ve vergi bilgilerinizi tamamlayın.');
@@ -156,14 +171,17 @@ export async function quoteFixedPriceOrderHandler(request: CallableRequest<Json>
     await assertUserRateLimit({ subjectId: uid, action: 'quoteFixedPriceOrder', ...RATE_LIMITS.quoteFixedPriceOrder });
   }
   const data = request.data ?? {};
+  const customer = uid ? await read('users', uid) : {};
   const quote = await quoteOrder({
     customerId: uid,
-    customer: uid ? await read('users', uid) : {},
+    customer,
     providerId: text(data.providerId),
     city: FIXED_PRICE_ORDER_CITY,
     district: text(data.district),
     neighborhood: '',
     items: data.items,
+    // The same test run the job itself will carry (undefined for real customers).
+    testRunId: resolveCustomerJobCreateSandboxContext(customer, uid, {}).jobSandboxTestRunId,
   });
   return { total: quote.total };
 }
@@ -348,8 +366,9 @@ export async function respondFixedPriceOrderHandler(request: CallableRequest<Jso
     await assertLegalRequirements({
       uid,
       actionKey: LegalProtectedAction.providerOfferSubmit,
+      // No test run, as in submitProviderOffer: a test usta accepts the terms
+      // under their own run id, not the customer's.
       isTestData: job.isTestData === true,
-      testRunId: text(job.testRunId),
     });
     await assertUstaCanTake(uid, await read('users', uid), { ...job, id: jobId });
   }
