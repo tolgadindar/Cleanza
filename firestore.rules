@@ -1245,8 +1245,9 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // No app reads these two; both can hold what an usta asks.
     match /offer_history/{historyId} {
-      allow read: if isSignedIn();
+      allow read: if isActiveStaff();
       allow create, update, delete: if false;
     }
 
@@ -1688,7 +1689,7 @@ service cloud.firestore {
     }
 
     match /price_estimates/{estimateId} {
-      allow read: if isSignedIn();
+      allow read: if isActiveStaff();
       allow create, update, delete: if false;
     }
 

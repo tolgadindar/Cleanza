@@ -120,8 +120,12 @@ class FirestoreService {
     return Timestamp.fromDate(cutoff);
   }
 
-  /// Broad Firestore statuses for provider open-job candidate queries (max 10 for whereIn).
-  static const List<String> _providerOpenFirestoreStatuses = [
+  /// Statuses of a job that is still looking for an usta (max 30 for whereIn).
+  /// The narrowed jobs rule (see ARCHITECTURE_INDEX, prices row) will let an
+  /// usta list these only, so a status missing here is a job nobody sees; the
+  /// other candidate queries below will then be refused and are only logged.
+  @visibleForTesting
+  static const List<String> providerOpenFirestoreStatuses = [
     'open',
     'pending',
     'waiting_offers',
@@ -130,7 +134,18 @@ class FirestoreService {
     'offer_submitted',
     'pending_offers',
     'published',
+    'ready_for_offers',
+    'offer_waiting',
+    'kesif_bekliyor',
+    'discovery_required',
+    'discovery_offer_pending',
+    'discovery_request_open',
   ];
+
+  /// The job went to another usta: from then on it carries their price, and
+  /// only the people of that job may read it.
+  static bool isJobClosedToViewer(Object error) =>
+      error is FirebaseException && error.code == 'permission-denied';
 
   static const int _providerOpenJobsQueryLimit = 200;
 
@@ -152,7 +167,7 @@ class FirestoreService {
   Query<Map<String, dynamic>> _providerOpenJobsByStatusQuery() {
     return _firestore
         .collection('jobs')
-        .where('status', whereIn: _providerOpenFirestoreStatuses)
+        .where('status', whereIn: providerOpenFirestoreStatuses)
         .orderBy('createdAt', descending: true)
         .limit(_providerOpenJobsQueryLimit);
   }
@@ -160,7 +175,7 @@ class FirestoreService {
   Query<Map<String, dynamic>> _providerOpenJobsByStatusFallbackQuery() {
     return _firestore
         .collection('jobs')
-        .where('status', whereIn: _providerOpenFirestoreStatuses)
+        .where('status', whereIn: providerOpenFirestoreStatuses)
         .limit(_providerOpenJobsQueryLimit);
   }
 
