@@ -327,6 +327,15 @@ class ProviderJobMatchHelpers {
     return false;
   }
 
+  /// The usta is away from home and has opened the province of this job
+  /// ([UserModel.activeTravelCity]). Kept out of [doesProviderCoverJob]: that
+  /// one also answers whether a service has ustas of its own in a place.
+  static bool isInTravelCity(UserModel provider, JobCard job) {
+    final travelCity = normalizeTr(provider.activeTravelCity);
+    return travelCity.isNotEmpty &&
+        travelCity == normalizeTr(getJobLocation(job).city);
+  }
+
   static bool hasServiceAreaConfigured(UserModel provider) {
     if (_hasText(provider.serviceCity) || _hasText(provider.city)) return true;
     if (provider.serviceDistricts != null && provider.serviceDistricts!.isNotEmpty) {

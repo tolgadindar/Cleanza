@@ -9,6 +9,7 @@ import {
   isEligibleNormalProvider,
   providerCoversLocation,
   providerHasServiceAreaConfigured,
+  providerMayWorkAt,
   providerServesCategory,
   ProviderUserDoc,
 } from './provider_match_helpers';
@@ -48,6 +49,6 @@ export function providersToAlert(
       (discovery ? isEligibleDiscoveryProvider(provider) : isEligibleNormalProvider(provider)) &&
       (discovery || providerServesCategory(provider, job)) &&
       providerHasServiceAreaConfigured(provider) &&
-      providerCoversLocation(provider, location),
+      (discovery ? providerCoversLocation(provider, location) : providerMayWorkAt(provider, location)),
   );
 }

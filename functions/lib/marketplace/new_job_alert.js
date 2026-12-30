@@ -38,5 +38,5 @@ customerOwnerUid = '') {
         (discovery ? (0, provider_match_helpers_1.isEligibleDiscoveryProvider)(provider) : (0, provider_match_helpers_1.isEligibleNormalProvider)(provider)) &&
         (discovery || (0, provider_match_helpers_1.providerServesCategory)(provider, job)) &&
         (0, provider_match_helpers_1.providerHasServiceAreaConfigured)(provider) &&
-        (0, provider_match_helpers_1.providerCoversLocation)(provider, location));
+        (discovery ? (0, provider_match_helpers_1.providerCoversLocation)(provider, location) : (0, provider_match_helpers_1.providerMayWorkAt)(provider, location)));
 }

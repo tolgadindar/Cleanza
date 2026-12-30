@@ -46,7 +46,8 @@ class ProviderOfferEligibility {
       'Teklif verebilmek için belgelerinizi yükleyip onay sürecini tamamlamalısınız.';
   static const documentsPendingMessage =
       'Belgeleriniz incelemede. Onay sonrası teklif verebilirsiniz.';
-  static const serviceAreaMessage = 'Bu bölge hizmet alanınızda değil.';
+  static const serviceAreaMessage = 'Bu iş çalışma bölgenin dışında. O şehirdeysen İlanlar sayfasında '
+      '"Yakınımdaki İşler"e dokunup şehri açabilirsin.';
   static const serviceCategoryMessage =
       'Bu hizmet alanı profilinizde onaylı değil.';
   static const selfJobMessage = 'Kendi açtığınız işe teklif veremezsiniz.';

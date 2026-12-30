@@ -1,5 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.TRAVEL_CITY_DAYS = void 0;
 exports.getProviderCategoryKeys = getProviderCategoryKeys;
 exports.getJobCategoryKeys = getJobCategoryKeys;
 exports.providerServesCategory = providerServesCategory;
@@ -7,6 +8,8 @@ exports.providerHasAnyCategory = providerHasAnyCategory;
 exports.getProviderServiceAreas = getProviderServiceAreas;
 exports.providerHasServiceAreaConfigured = providerHasServiceAreaConfigured;
 exports.providerCoversLocation = providerCoversLocation;
+exports.activeTravelCity = activeTravelCity;
+exports.providerMayWorkAt = providerMayWorkAt;
 exports.isApprovedProviderDoc = isApprovedProviderDoc;
 exports.documentsApproved = documentsApproved;
 exports.interviewApproved = interviewApproved;
@@ -247,6 +250,32 @@ function providerCoversLocation(provider, location) {
         }
     }
     return false;
+}
+/** Same rule in the app: UserModel.travelCityDays / activeTravelCity. */
+exports.TRAVEL_CITY_DAYS = 7;
+/**
+ * The province an usta has opened for bids while away from home
+ * (`travelCity`, `travelCityAt`: written by the usta, province name only), or
+ * null. It widens the place alone: approval, category, documents and every
+ * other gate stay. Not part of providerCoversLocation, because that also
+ * decides whether customers of a place can order there at all.
+ */
+function activeTravelCity(provider, now = Date.now()) {
+    const city = (0, tr_provinces_1.canonicalProvince)(provider.travelCity);
+    const at = provider.travelCityAt?.toMillis?.();
+    if (!city || typeof at !== 'number')
+        return null;
+    // A time ahead of the server clock (beyond a small drift) would never end.
+    if (at > now + 5 * 60000 || now >= at + exports.TRAVEL_CITY_DAYS * 86400000)
+        return null;
+    return city;
+}
+/** Service area or travel province: where this usta may bid now. */
+function providerMayWorkAt(provider, location, now = Date.now()) {
+    if (providerCoversLocation(provider, location))
+        return true;
+    const travelCity = activeTravelCity(provider, now);
+    return travelCity !== null && (0, text_normalize_1.normalizeTr)(travelCity) === (0, text_normalize_1.normalizeTr)(location.city);
 }
 function isApprovedProviderDoc(data) {
     const status = String(data.providerStatus ?? data.status ?? '').trim().toLowerCase();

@@ -35,10 +35,12 @@ import '../core/shell/android_app_promo_banner.dart';
 import '../core/shell/shell_back_scope.dart';
 import '../core/marketplace/provider_job_match_helpers.dart';
 import 'provider_service_areas_screen.dart';
+import '../core/locality/district_from_location.dart';
 import '../core/marketplace/job_list_sorting.dart';
 import '../core/marketplace/provider_job_matcher.dart';
 import '../core/time/turkish_relative_time.dart';
 import '../widgets/provider/job_listing_card.dart';
+import '../widgets/provider/nearby_jobs_panel.dart';
 import '../widgets/provider/provider_empty_state_card.dart';
 import '../widgets/provider/provider_home_guide.dart';
 import '../widgets/support/company_facts_card.dart';
@@ -76,6 +78,9 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
     with WorkspaceLegalGateMixin {
   int _selectedIndex = 0; // Alt menü kontrolü
   String _selectedFilter = "Tümü";
+  static const _nearbyFilter = 'Yakınımdaki İşler';
+  // Where the phone is, kept only while this page is open.
+  NearbyDistricts? _nearby;
 
   static Color get _panelBg => AppTheme.backgroundOlive;
   static Color get _cardBg => AppTheme.surfaceOlive;
@@ -176,7 +181,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
   String _getTimeAgo(DateTime dateTime) => TurkishRelativeTime.format(dateTime);
 
   // Filtreleme mantığı (Firebase'den gelen veriler için)
-  List<JobCard> _applyUiFilter(List<JobCard> jobs, UserModel? currentUser) {
+  List<JobCard> _applyUiFilter(List<JobCard> jobs) {
     if (_selectedFilter == "Tümü") {
       return jobs;
     } else if (_selectedFilter == "Bugün") {
@@ -191,17 +196,9 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
       return jobs
           .where((job) => job.isUrgent || job.urgency == JobUrgency.hemen)
           .toList();
-    } else if (_selectedFilter == "Yakınımdaki İşler") {
-      if (currentUser?.city != null || currentUser?.district != null) {
-        return jobs.where((job) {
-          final jobCity = job.city?.toLowerCase() ?? '';
-          final jobDistrict = job.district?.toLowerCase() ?? '';
-          final userCity = currentUser?.city?.toLowerCase() ?? '';
-          final userDistrict = currentUser?.district?.toLowerCase() ?? '';
-          return jobCity == userCity ||
-              (jobCity == userCity && jobDistrict == userDistrict);
-        }).toList();
-      }
+    } else if (_selectedFilter == _nearbyFilter) {
+      final nearby = _nearby;
+      if (nearby != null) return NearbyJobsPanel.sortByDistance(jobs, nearby);
       return jobs;
     }
     return jobs;
@@ -217,9 +214,11 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
       provider: provider,
       rawJobs: rawJobs,
     );
-    final filtered = _applyUiFilter(feed.jobs, provider);
+    final filtered = _applyUiFilter(feed.jobs);
     final sorted = _selectedFilter == 'Acil'
         ? JobListSorting.sortUrgentThenNewest(filtered)
+        : _selectedFilter == _nearbyFilter && _nearby != null
+        ? filtered
         : JobListSorting.sortNewestFirst(filtered);
     // Own-area jobs first (stable), then the rest - each group keeps its order.
     final own = [
@@ -685,10 +684,20 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
                               _filterChip('Tümü'),
                               _filterChip('Bugün'),
                               _filterChip('Acil'),
-                              _filterChip('Yakınımdaki İşler'),
+                              _filterChip(_nearbyFilter),
                             ],
                           ),
                         ),
+                        if (provider != null)
+                          NearbyJobsPanel(
+                            provider: provider,
+                            searching: _selectedFilter == _nearbyFilter,
+                            onLocated: (nearby) =>
+                                setState(() => _nearby = nearby),
+                            saveTravelCity: (city) => ref
+                                .read(firestoreServiceProvider)
+                                .setProviderTravelCity(provider.uid, city),
+                          ),
                       ],
                     ),
                   ),
@@ -730,6 +739,9 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
                       viewerUid: provider?.uid,
                       timeAgo: _getTimeAgo(job.createdAt),
                       ownArea: ownAreaIds.contains(job.id),
+                      distanceLabel: _selectedFilter == _nearbyFilter
+                          ? NearbyJobsPanel.distanceLabel(job, _nearby)
+                          : null,
                       onOpenDetail: () => Navigator.push(
                         context,
                         MaterialPageRoute(

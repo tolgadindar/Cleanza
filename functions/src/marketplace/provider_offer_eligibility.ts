@@ -13,7 +13,7 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import {
   isEligibleNormalProvider,
-  providerCoversLocation,
+  providerMayWorkAt,
   providerServesCategory,
   ProviderUserDoc,
 } from './provider_match_helpers';
@@ -96,7 +96,7 @@ export async function assertProviderCanSubmitOffer(input: {
   }
 
   if (
-    !providerCoversLocation(provider as ProviderUserDoc & { uid: string }, {
+    !providerMayWorkAt(provider as ProviderUserDoc & { uid: string }, {
       city: text(job.city),
       district: text(job.district),
       neighborhood: text(job.neighborhood),

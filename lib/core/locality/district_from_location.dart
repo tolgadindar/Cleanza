@@ -1,10 +1,18 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:geolocator/geolocator.dart';
 
 typedef FoundDistrict = ({String city, String district});
+
+/// Where the device is ([here] is null outside the known provinces) and how
+/// far each known district is, in km to its nearest border; 0 for [here].
+typedef NearbyDistricts = ({
+  FoundDistrict? here,
+  Map<FoundDistrict, double> km,
+});
 
 /// Why no district could be suggested; [message] is shown as it is.
 class DistrictLookupFailure implements Exception {
@@ -38,19 +46,30 @@ class DistrictFromLocation {
 
   static Future<FoundDistrict> find() async {
     final position = await _position();
+    final areas = await _loadAreas();
+    return districtAt(areas, position.latitude, position.longitude) ??
+        (throw DistrictLookupFailure.outside);
+  }
+
+  /// For sorting jobs from near to far. Works with whole districts on purpose:
+  /// a job's exact place is not shown to an usta before the payment.
+  static Future<NearbyDistricts> nearby() async {
+    final position = await _position();
+    final areas = await _loadAreas();
+    return nearbyAt(areas, position.latitude, position.longitude);
+  }
+
+  static Future<Map<String, dynamic>> _loadAreas() async {
     // Loaded only when asked for; a failed load is tried again next time.
     final loading = _areas ??= rootBundle
         .loadString(assetPath)
         .then((raw) => jsonDecode(raw) as Map<String, dynamic>);
-    final Map<String, dynamic> areas;
     try {
-      areas = await loading;
+      return await loading;
     } catch (_) {
       _areas = null;
       throw DistrictLookupFailure.unavailable;
     }
-    return districtAt(areas, position.latitude, position.longitude) ??
-        (throw DistrictLookupFailure.outside);
   }
 
   static Future<Position> _position() async {
@@ -112,6 +131,61 @@ class DistrictFromLocation {
       }
     }
     return null;
+  }
+
+  @visibleForTesting
+  static NearbyDistricts nearbyAt(
+    Map<String, dynamic> data,
+    double latitude,
+    double longitude,
+  ) {
+    final here = districtAt(data, latitude, longitude);
+    final unit = (data['unit'] as num).toDouble();
+    // Flat map around the device: exact enough to order districts.
+    final kmPerLat = 111.32 * unit;
+    final kmPerLng = kmPerLat * math.cos(latitude * math.pi / 180);
+    final lat = latitude / unit, lng = longitude / unit;
+    final km = <FoundDistrict, double>{};
+    for (final province in (data['areas'] as Map<String, dynamic>).entries) {
+      for (final district
+          in (province.value as Map<String, dynamic>).entries) {
+        final key = (city: province.key, district: district.key);
+        var nearest = double.infinity; // squared
+        for (final polygon in district.value as List) {
+          for (final ring in polygon as List) {
+            nearest = math.min(
+              nearest,
+              _squaredKmToRing(ring as List, lat, lng, kmPerLat, kmPerLng),
+            );
+          }
+        }
+        km[key] = key == here ? 0 : math.sqrt(nearest);
+      }
+    }
+    return (here: here, km: km);
+  }
+
+  static double _squaredKmToRing(
+    List ring,
+    double lat,
+    double lng,
+    double kmPerLat,
+    double kmPerLng,
+  ) {
+    var nearest = double.infinity;
+    for (var i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+      final ax = ((ring[j + 1] as num) - lng) * kmPerLng;
+      final ay = ((ring[j] as num) - lat) * kmPerLat;
+      final dx = ((ring[i + 1] as num) - lng) * kmPerLng - ax;
+      final dy = ((ring[i] as num) - lat) * kmPerLat - ay;
+      final length = dx * dx + dy * dy;
+      final t = length == 0
+          ? 0.0
+          : (-(ax * dx + ay * dy) / length).clamp(0.0, 1.0);
+      final x = ax + t * dx, y = ay + t * dy;
+      nearest = math.min(nearest, x * x + y * y);
+    }
+    return nearest;
   }
 
   static bool _crossesOdd(List ring, double lat, double lng) {
