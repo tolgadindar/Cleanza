@@ -14,6 +14,7 @@ import {
   arrayUnion,
   deleteField,
   doc,
+  getDoc,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -405,6 +406,24 @@ test('an approved usta cannot open, extend or move a travel province, nor change
   await assertFails(updateDoc(own(), { travelCity: 'İstanbul' }));
   await assertSucceeds(updateDoc(own(), { bio: 'Merhaba' }));
   await assertFails(updateDoc(own(), { serviceCity: 'Ankara' }));
+});
+
+test('sending an approved account back to review does not open the service area', async () => {
+  const area = { ...APPROVED, serviceCity: 'İzmir', serviceDistricts: ['Konak'], serviceAreas: ['İzmir/Konak'] };
+  await seed(area);
+  await assertSucceeds(updateDoc(own(), { providerStatus: 'pending_review' }));
+  await assertFails(updateDoc(own(), { serviceCity: 'Ankara' }));
+  await seed({ ...area, providerStatus: 'pending_review', isProviderApproved: false, canReceiveJobs: true, canSubmitOffers: true });
+  await assertFails(updateDoc(own(), { serviceAreas: ['Ankara/Mamak'] }));
+  await assertSucceeds(updateDoc(own(), { bio: 'Merhaba' }));
+  await seed({ ...area, providerStatus: 'pending_review', isProviderApproved: false, canReceiveJobs: false, canSubmitOffers: false });
+  await assertSucceeds(updateDoc(own(), { serviceCity: 'Ankara', serviceDistricts: ['Mamak'] }));
+});
+
+test('requests for another province are closed to everyone but the server', async () => {
+  const request = doc(env.authenticatedContext(UID).firestore(), 'providerAreaRequests', UID);
+  await assertFails(setDoc(request, { status: 'approved', city: 'Ankara' }));
+  await assertFails(getDoc(request));
 });
 
 test('staff reviewer can still approve', async () => {

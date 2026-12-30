@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../utils/turkish_cities.dart';
+
 /// Official-style Turkey locality hierarchy: city → district → neighborhood.
 class LocalityService {
   LocalityService._();
@@ -151,7 +153,9 @@ class LocalityService {
   static String? _findDistrictKey(String cityKey, String district) {
     final districts = _data[cityKey];
     if (districts == null) return null;
-    final target = _normalizeToken(district);
+    final target = _normalizeToken(
+      TurkishCities.currentDistrictName(cityKey, district),
+    );
     for (final name in districts.keys) {
       if (_normalizeToken(name) == target) return name;
     }

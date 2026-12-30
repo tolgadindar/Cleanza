@@ -27,6 +27,7 @@ const fixed_price_core_1 = require("./fixed_price_core");
 const fixed_price_jobs_1 = require("./fixed_price_jobs");
 const fixed_price_orders_1 = require("./fixed_price_orders");
 const product_order_core_1 = require("./product_order_core");
+const provider_match_helpers_1 = require("./provider_match_helpers");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const priceRef = (uid) => db().collection('providerFixedPrices').doc(uid);
 /** Server only, like the prices: first shown / opened and last dismissed time of the home page card. */
@@ -53,7 +54,9 @@ async function getMyFixedPricesHandler(request) {
     const [user, snap] = await Promise.all([loadUser(uid), priceRef(uid).get()]);
     const saved = snap.data() ?? {};
     const jobs = (0, fixed_price_core_1.fixedPriceJobsFor)(user);
-    const city = (0, product_order_core_1.productCity)(saved.city ?? user.serviceCity ?? user.city);
+    const city = (0, provider_match_helpers_1.servedProvince)(user) ?? (0, product_order_core_1.productCity)(saved.city);
+    // Fees written for another province say nothing about this one.
+    const fees = (0, product_order_core_1.productCity)(saved.city) === city ? amounts(saved.fees) : {};
     return {
         eligible: jobs.length > 0,
         city,
@@ -61,7 +64,7 @@ async function getMyFixedPricesHandler(request) {
             .map(([serviceId, name]) => ({ serviceId, name, jobs: jobs.filter((job) => job.serviceId === serviceId) }))
             .filter((service) => service.jobs.length > 0),
         prices: amounts(saved.prices),
-        fees: amounts(saved.fees),
+        fees: Object.fromEntries(Object.entries(fees).map(([name, fee]) => [(0, tr_provinces_1.canonicalDistrict)(city, name) ?? name, fee])),
         terms: {
             version: fixed_price_core_1.FIXED_PRICE_TERMS_VERSION,
             items: [...fixed_price_core_1.FIXED_PRICE_TERMS],
@@ -81,6 +84,10 @@ async function setMyFixedPricesHandler(request) {
     const city = (0, tr_provinces_1.canonicalProvince)(data.city);
     if (!city)
         throw new https_1.HttpsError('invalid-argument', 'İl seçin.');
+    const home = (0, provider_match_helpers_1.servedProvince)(user);
+    if (home && city !== home) {
+        throw new https_1.HttpsError('failed-precondition', `Servis ücretleri hizmet verdiğiniz il (${home}) için yazılır. İlinizi Çalışma Bölgeleri ekranından değiştirebilirsiniz.`);
+    }
     const prices = (0, fixed_price_core_1.normalizeFixedPrices)(data.prices, jobs);
     const fees = (0, fixed_price_core_1.normalizeServiceFees)(data.fees, city);
     const confirmed = Array.isArray(data.confirmedJobIds) ? data.confirmedJobIds.map(text) : [];

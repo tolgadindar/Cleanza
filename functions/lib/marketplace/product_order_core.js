@@ -583,7 +583,8 @@ function normalizeInstallZoneFees(raw, city = exports.PRODUCT_PILOT_CITY) {
     }
     const allowed = new Set(productDistricts(city));
     const out = {};
-    for (const [district, fee] of Object.entries(raw)) {
+    for (const [typed, fee] of Object.entries(raw)) {
+        const district = (0, tr_provinces_1.canonicalDistrict)(city, typed) ?? typed;
         if (!allowed.has(district)) {
             throw new https_1.HttpsError('invalid-argument', `Bilinmeyen ilçe: ${district}`);
         }

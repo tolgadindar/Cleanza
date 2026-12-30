@@ -4,6 +4,7 @@ import '../../core/users/public_display_name.dart';
 import '../../features/products/product_marketplace_models.dart';
 import '../../models/job_card.dart';
 import '../../models/user_model.dart';
+import '../../features/provider_area/provider_service_area.dart';
 import 'crm_case_labels.dart';
 import 'crm_section.dart';
 
@@ -20,6 +21,7 @@ enum CrmInboxKind {
   providerUnfinished,
   providerDocument,
   providerFinance,
+  providerArea,
   phoneCall,
   supportCase,
 }
@@ -45,6 +47,7 @@ extension CrmInboxKindX on CrmInboxKind {
     CrmInboxKind.providerUnfinished => 'Kaydını bitirmedi',
     CrmInboxKind.providerDocument => 'Usta belgesi',
     CrmInboxKind.providerFinance => 'Usta ödeme bilgisi',
+    CrmInboxKind.providerArea => 'İl değişikliği talebi',
     CrmInboxKind.phoneCall => 'Telefon',
     CrmInboxKind.supportCase => 'Destek kaydı',
   };
@@ -57,7 +60,8 @@ extension CrmInboxKindX on CrmInboxKind {
     CrmInboxKind.providerApplication ||
     CrmInboxKind.providerUnfinished ||
     CrmInboxKind.providerDocument ||
-    CrmInboxKind.providerFinance => CrmInboxGroup.provider,
+    CrmInboxKind.providerFinance ||
+    CrmInboxKind.providerArea => CrmInboxGroup.provider,
     CrmInboxKind.phoneCall => CrmInboxGroup.phone,
     CrmInboxKind.supportCase => CrmInboxGroup.support,
   };
@@ -70,7 +74,8 @@ extension CrmInboxKindX on CrmInboxKind {
     CrmInboxKind.productOrder => CrmSection.products,
     CrmInboxKind.providerLead ||
     CrmInboxKind.providerApplication ||
-    CrmInboxKind.providerUnfinished => CrmSection.providers,
+    CrmInboxKind.providerUnfinished ||
+    CrmInboxKind.providerArea => CrmSection.providers,
     CrmInboxKind.providerDocument => CrmSection.providerCapabilityReview,
     CrmInboxKind.providerFinance => CrmSection.expenseVouchers,
     CrmInboxKind.phoneCall ||
@@ -237,6 +242,22 @@ List<CrmInboxItem> crmInboxProviderFinance(
         phone: _text(review['phoneNumber']),
         createdAt: firestoreTimestampToDate(review['submittedAt']),
       ),
+];
+
+/// Approved ustas who asked for another province. The row opens the usta's
+/// record, where the team approves or refuses.
+List<CrmInboxItem> crmInboxAreaRequests(List<ServiceAreaRequestRow> rows) => [
+  for (final row in rows)
+    CrmInboxItem(
+      kind: CrmInboxKind.providerArea,
+      id: row.providerId,
+      title: row.name,
+      detail:
+          '${row.currentCity.isEmpty ? 'İl yok' : row.currentCity} yerine '
+          '${row.request.city} (${row.request.districts.join(', ')})',
+      phone: row.phoneNumber,
+      createdAt: row.requestedAt,
+    ),
 ];
 
 /// Customer job requests still waiting for an offer. Product orders are jobs

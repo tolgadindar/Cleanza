@@ -20,7 +20,7 @@ import {
   roundMoney,
 } from '../pricing/cleanza_pricing';
 import { IZMIR_DISTRICT_CENTROIDS } from '../admin/izmir_district_centroids';
-import { TR_PROVINCES_DISTRICTS, canonicalProvince } from '../admin/tr_provinces';
+import { TR_PROVINCES_DISTRICTS, canonicalDistrict, canonicalProvince } from '../admin/tr_provinces';
 import { isApprovedProviderDoc } from './provider_match_helpers';
 
 export const PRODUCT_INSTALL_JOB_KIND = 'product_install';
@@ -635,7 +635,8 @@ export function normalizeInstallZoneFees(raw: unknown, city: string = PRODUCT_PI
   }
   const allowed = new Set(productDistricts(city));
   const out: Record<string, number> = {};
-  for (const [district, fee] of Object.entries(raw as Record<string, unknown>)) {
+  for (const [typed, fee] of Object.entries(raw as Record<string, unknown>)) {
+    const district = canonicalDistrict(city, typed) ?? typed;
     if (!allowed.has(district)) {
       throw new HttpsError('invalid-argument', `Bilinmeyen ilçe: ${district}`);
     }

@@ -5,6 +5,7 @@ exports.getProviderCategoryKeys = getProviderCategoryKeys;
 exports.getJobCategoryKeys = getJobCategoryKeys;
 exports.providerServesCategory = providerServesCategory;
 exports.providerHasAnyCategory = providerHasAnyCategory;
+exports.servedProvince = servedProvince;
 exports.getProviderServiceAreas = getProviderServiceAreas;
 exports.providerHasServiceAreaConfigured = providerHasServiceAreaConfigured;
 exports.providerCoversLocation = providerCoversLocation;
@@ -123,6 +124,10 @@ function parseLocationString(raw) {
         return { city: parts[0] };
     }
     return {};
+}
+/** The province an usta works in. */
+function servedProvince(provider) {
+    return (0, tr_provinces_1.canonicalProvince)(provider.serviceCity ?? provider.city);
 }
 function getProviderServiceAreas(provider) {
     const areas = [];

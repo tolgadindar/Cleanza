@@ -25,3 +25,20 @@ export function canonicalProvince(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   return PROVINCE_BY_FOLDED.get(fold(raw)) ?? null;
 }
+
+/**
+ * Districts whose official name changed: accounts, saved fees and older app
+ * versions still carry the old one. Same list: TurkishCities.renamedDistricts.
+ */
+export const RENAMED_DISTRICTS: Record<string, Record<string, string>> = {
+  Ankara: { Kazan: 'Kahramankazan' },
+};
+
+/** The district of that province as the list spells it today, or null when it has none by that name. */
+export function canonicalDistrict(province: unknown, raw: unknown): string | null {
+  const city = canonicalProvince(province);
+  if (!city || typeof raw !== 'string') return null;
+  const wanted = fold(raw);
+  const renamed = Object.entries(RENAMED_DISTRICTS[city] ?? {}).find(([old]) => fold(old) === wanted)?.[1];
+  return renamed ?? TR_PROVINCES_DISTRICTS[city].find((name) => fold(name) === wanted) ?? null;
+}

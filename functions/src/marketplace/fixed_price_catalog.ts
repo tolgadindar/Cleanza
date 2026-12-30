@@ -8,7 +8,7 @@
  */
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { assertStaffPermission, loadStaffContext } from '../admin/staff_permissions';
-import { canonicalProvince } from '../admin/tr_provinces';
+import { canonicalDistrict, canonicalProvince } from '../admin/tr_provinces';
 import { notifyStaffOfEvent } from '../notifications/staff_alert';
 import { readFinanceConfig } from '../pricing/finance_config';
 import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
@@ -34,6 +34,7 @@ import {
 import { FIXED_PRICE_SERVICES } from './fixed_price_jobs';
 import { fixedPriceOrderOptions } from './fixed_price_orders';
 import { productCity, productDistricts } from './product_order_core';
+import { servedProvince } from './provider_match_helpers';
 
 type Json = Record<string, unknown>;
 const db = () => adminFirestore();
@@ -68,7 +69,9 @@ export async function getMyFixedPricesHandler(request: CallableRequest<Json>) {
   const [user, snap] = await Promise.all([loadUser(uid), priceRef(uid).get()]);
   const saved = snap.data() ?? {};
   const jobs = fixedPriceJobsFor(user);
-  const city = productCity(saved.city ?? user.serviceCity ?? user.city);
+  const city = servedProvince(user) ?? productCity(saved.city);
+  // Fees written for another province say nothing about this one.
+  const fees = productCity(saved.city) === city ? amounts(saved.fees) : {};
   return {
     eligible: jobs.length > 0,
     city,
@@ -76,7 +79,7 @@ export async function getMyFixedPricesHandler(request: CallableRequest<Json>) {
       .map(([serviceId, name]) => ({ serviceId, name, jobs: jobs.filter((job) => job.serviceId === serviceId) }))
       .filter((service) => service.jobs.length > 0),
     prices: amounts(saved.prices),
-    fees: amounts(saved.fees),
+    fees: Object.fromEntries(Object.entries(fees).map(([name, fee]) => [canonicalDistrict(city, name) ?? name, fee])),
     terms: {
       version: FIXED_PRICE_TERMS_VERSION,
       items: [...FIXED_PRICE_TERMS],
@@ -96,6 +99,13 @@ export async function setMyFixedPricesHandler(request: CallableRequest<Json>) {
   }
   const city = canonicalProvince(data.city);
   if (!city) throw new HttpsError('invalid-argument', 'İl seçin.');
+  const home = servedProvince(user);
+  if (home && city !== home) {
+    throw new HttpsError(
+      'failed-precondition',
+      `Servis ücretleri hizmet verdiğiniz il (${home}) için yazılır. İlinizi Çalışma Bölgeleri ekranından değiştirebilirsiniz.`,
+    );
+  }
   const prices = normalizeFixedPrices(data.prices, jobs);
   const fees = normalizeServiceFees(data.fees, city);
   const confirmed = Array.isArray(data.confirmedJobIds) ? data.confirmedJobIds.map(text) : [];

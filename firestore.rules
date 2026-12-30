@@ -330,17 +330,27 @@ service cloud.firestore {
         && next.get('approvedCapabilityCategories', null) in [null, [], prev.get('approvedCapabilityCategories', null)];
     }
 
+    // The functions read any one of these as "approved" (isApprovedProviderDoc
+    // in provider_match_helpers.ts), so an usta who sends their account back to
+    // review keeps bidding. The service area stays locked for as long.
+    function stillWorksAsApproved(data) {
+      return isApprovedProviderDocument(data)
+        || data.get('isProviderApproved', false) == true
+        || (data.get('canReceiveJobs', false) == true
+          && data.get('canSubmitOffers', false) == true);
+    }
+
     function providerProfileServiceFieldsUnchanged() {
       let prev = resource.data;
       let next = request.resource.data;
-      return !isApprovedProviderDocument(prev)
+      return !stillWorksAsApproved(prev)
         || (
-          next.serviceCategories == prev.serviceCategories
-          && next.serviceCity == prev.serviceCity
-          && next.serviceDistricts == prev.serviceDistricts
-          && next.serviceNeighborhoods == prev.serviceNeighborhoods
-          && next.serviceAreas == prev.serviceAreas
-          && next.primaryCategory == prev.primaryCategory
+          next.get('serviceCategories', null) == prev.get('serviceCategories', null)
+          && next.get('serviceCity', null) == prev.get('serviceCity', null)
+          && next.get('serviceDistricts', null) == prev.get('serviceDistricts', null)
+          && next.get('serviceNeighborhoods', null) == prev.get('serviceNeighborhoods', null)
+          && next.get('serviceAreas', null) == prev.get('serviceAreas', null)
+          && next.get('primaryCategory', null) == prev.get('primaryCategory', null)
         );
     }
 
