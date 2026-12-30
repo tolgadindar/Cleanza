@@ -19,6 +19,7 @@ const _ackError = 'Devam etmek için onay kutusunu işaretlemelisin.';
 
 UserModel _user({
   String? category,
+  String? city = 'İzmir',
   List<String>? districts,
   List<String>? neighborhoods,
 }) => UserModel(
@@ -27,6 +28,7 @@ UserModel _user({
   userType: 'provider',
   createdAt: DateTime(2026, 12, 10),
   primaryCategory: category,
+  serviceCity: city,
   serviceDistricts: districts,
   serviceNeighborhoods: neighborhoods,
 );
@@ -68,13 +70,13 @@ void main() {
   testWidgets('an empty step does not advance and names what is missing', (
     tester,
   ) async {
-    await _pump(tester, _user());
+    await _pump(tester, _user(city: null));
     expect(find.text(_categoryError), findsNothing);
 
     await _tap(tester, 'Devam Et');
 
     expect(find.text('Adım 1/2'), findsOneWidget);
-    expect(find.text('1. adımda eksik: Ana uzmanlık, İlçe, Mahalle'), findsOne);
+    expect(find.text('1. adımda eksik: Ana uzmanlık, İl, İlçe, Mahalle'), findsOne);
     // Under the field itself (the first one is also in the snackbar).
     expect(find.text(_categoryError), findsWidgets);
     expect(find.text(_districtError), findsOneWidget);
@@ -99,6 +101,45 @@ void main() {
 
     await _tap(tester, 'Devam Et');
     expect(find.text('Adım 2/2'), findsOneWidget);
+  });
+
+  testWidgets('no province is preselected, and İstanbul and Ankara work', (
+    tester,
+  ) async {
+    await _pump(tester, _user(category: 'Elektrik', city: null));
+    expect(find.text('Konak'), findsNothing);
+
+    Future<void> pick(String from, String to) async {
+      final field = find.ancestor(
+        of: find.text(from),
+        matching: find.byType(DropdownButtonFormField<String>),
+      );
+      await tester.ensureVisible(field.last);
+      await tester.pumpAndSettle();
+      await tester.tap(field.last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(to).last);
+      await tester.pumpAndSettle();
+    }
+
+    await pick('Hizmet ili *', 'İstanbul');
+    expect(find.text('Başakşehir'), findsOneWidget);
+    expect(find.text('Konak'), findsNothing);
+    await tester.ensureVisible(find.text('Kadıköy'));
+    await _tap(tester, 'Kadıköy');
+    expect(find.text('1/5 ilçe seçildi'), findsOneWidget);
+
+    // A district of the old province does not stay selected.
+    await pick('İstanbul', 'Ankara');
+    expect(find.text('0/5 ilçe seçildi'), findsOneWidget);
+    await tester.ensureVisible(find.text('Çankaya'));
+    await _tap(tester, 'Çankaya');
+    await tester.enterText(find.byType(TextField).last, 'Kızılay');
+    await tester.pumpAndSettle();
+
+    await _tap(tester, 'Devam Et');
+    expect(find.text('Adım 2/2'), findsOneWidget);
+    expect(find.text('Ankara'), findsOneWidget);
   });
 
   testWidgets('submit marks the unchecked confirmation', (tester) async {

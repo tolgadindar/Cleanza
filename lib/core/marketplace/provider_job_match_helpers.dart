@@ -305,7 +305,13 @@ class ProviderJobMatchHelpers {
         return true;
       }
 
-      if (_hasText(areaLabel)) {
+      // A label is free text: "İstanbul/Fatih" must not match the Fatih
+      // neighborhood of İzmir.
+      final otherProvince =
+          _hasText(jobCity) &&
+          TurkishCities.normalizeCity(area.city) != null &&
+          areaCity != jobCity;
+      if (_hasText(areaLabel) && !otherProvince) {
         if (_hasText(jobNeighborhood) && areaLabel.contains(jobNeighborhood)) {
           return true;
         }
@@ -353,6 +359,14 @@ class ProviderJobMatchHelpers {
         .toList();
     if (parts.isEmpty) {
       return const ProviderJobLocation();
+    }
+    // The usta screens save "İzmir/Konak".
+    final slash = parts.length == 1 ? parts[0].split('/') : const <String>[];
+    if (slash.length == 2 && TurkishCities.normalizeCity(slash[0]) != null) {
+      return ProviderJobLocation(
+        city: slash[0].trim(),
+        district: slash[1].trim(),
+      );
     }
     if (parts.length >= 3) {
       return ProviderJobLocation(

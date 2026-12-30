@@ -1,3 +1,4 @@
+import { canonicalProvince } from '../admin/tr_provinces';
 import { canonicalCategoryKey, matchCategoryKeys } from './category_id_registry';
 import { hasText, normalizeTr } from './text_normalize';
 
@@ -110,6 +111,11 @@ function parseLocationString(raw: string): LocationParts {
     .split(',')
     .map((part) => part.trim())
     .filter(hasText);
+  // The usta screens save "İzmir/Konak".
+  const slash = parts.length === 1 ? parts[0].split('/') : [];
+  if (slash.length === 2 && canonicalProvince(slash[0])) {
+    return { city: slash[0].trim(), district: slash[1].trim() };
+  }
   if (parts.length >= 3) {
     return { neighborhood: parts[0], district: parts[1], city: parts[2] };
   }
@@ -242,7 +248,10 @@ export function providerCoversLocation(
       return true;
     }
 
-    if (areaLabel) {
+    // A label is free text: "İstanbul/Fatih" must not match the Fatih
+    // neighborhood of İzmir.
+    const otherProvince = jobCity && canonicalProvince(area.city) && areaCity !== jobCity;
+    if (areaLabel && !otherProvince) {
       if (jobNeighborhood && areaLabel.includes(jobNeighborhood)) return true;
       if (jobDistrict && areaLabel.includes(jobDistrict)) return true;
       if (jobCity && areaLabel.includes(jobCity)) return true;

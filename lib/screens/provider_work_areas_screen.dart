@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/controller/auth_provider.dart';
 import '../features/auth/controller/firestore_provider.dart';
+import '../core/utils/safe_dropdown.dart';
 import '../utils/feedback_utils.dart';
 import '../utils/turkish_cities.dart';
 import 'address_screen.dart';
@@ -24,6 +25,7 @@ class _ProviderWorkAreasScreenState
   static const int _maxDistricts = 5;
 
   Set<String> _selectedDistricts = {};
+  String? _serviceCity;
   bool _initialized = false;
   bool _isSaving = false;
 
@@ -52,15 +54,13 @@ class _ProviderWorkAreasScreenState
           final city = user.city ?? "";
           final district = user.district ?? "";
           final address = user.address ?? "";
-          final serviceCity =
-              TurkishCities.normalizeCity(user.serviceCity) ??
-              TurkishCities.defaultCity;
-
           if (!_initialized) {
             _initialized = true;
+            _serviceCity = TurkishCities.normalizeCity(user.serviceCity);
             _selectedDistricts = (user.serviceDistricts ?? const <String>[])
                 .toSet();
           }
+          final serviceCity = _serviceCity;
 
           return SingleChildScrollView(
             padding: EdgeInsets.all(24.w),
@@ -197,6 +197,22 @@ class _ProviderWorkAreasScreenState
                   ),
                 ),
                 SizedBox(height: 4.h),
+                SafeDropdownButtonFormField(
+                  name: 'provider-work-areas-service-city',
+                  value: serviceCity,
+                  normalizeAsCity: true,
+                  decoration: const InputDecoration(labelText: 'Hizmet ili'),
+                  items: TurkishCities.providerCityChoices(user.serviceCity),
+                  onChanged: (value) {
+                    if (value == null || value == _serviceCity) return;
+                    setState(() {
+                      _serviceCity = value;
+                      // Districts belong to the old province.
+                      _selectedDistricts = {};
+                    });
+                  },
+                ),
+                SizedBox(height: 12.h),
                 Text(
                   "Hizmet verebileceğin en fazla $_maxDistricts ilçeyi seç.",
                   style: TextStyle(
@@ -297,7 +313,15 @@ class _ProviderWorkAreasScreenState
     );
   }
 
-  Future<void> _saveDistricts(String uid, String serviceCity) async {
+  Future<void> _saveDistricts(String uid, String? serviceCity) async {
+    if (serviceCity == null) {
+      showThemedSnackBar(
+        context,
+        'Önce hizmet ilini seçmelisiniz.',
+        type: FeedbackType.warning,
+      );
+      return;
+    }
     if (_selectedDistricts.isEmpty) {
       showThemedSnackBar(
         context,
@@ -320,6 +344,11 @@ class _ProviderWorkAreasScreenState
         serviceCity: serviceCity,
         serviceDistricts: districts,
         serviceAreas: serviceAreas,
+        // Neighborhoods typed for the old province say nothing about the new one.
+        serviceNeighborhoods:
+            serviceCity == TurkishCities.normalizeCity(user.serviceCity)
+            ? user.serviceNeighborhoods
+            : const [],
         updatedAt: DateTime.now(),
       );
 
@@ -335,7 +364,15 @@ class _ProviderWorkAreasScreenState
       }
     } catch (e) {
       if (mounted) {
-        showThemedSnackBar(context, "Hata: $e", type: FeedbackType.error);
+        // firestore.rules: after approval only the team changes the area.
+        showThemedSnackBar(
+          context,
+          '$e'.contains('permission-denied')
+              ? 'Onaylı hesapta hizmet bölgesi buradan değişmiyor. '
+                    'Değişiklik için destek ekibimize yazın.'
+              : 'Hata: $e',
+          type: FeedbackType.error,
+        );
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
