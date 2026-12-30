@@ -243,6 +243,10 @@ class JobIntakeState {
   }
 
   static const _descriptionSkipLabels = {
+    // Only on an order. The server writes that text itself; an usta's name must
+    // not be read as part of it ("Test U." was refused as a made-up request).
+    'Usta',
+    'Ödeyeceğiniz toplam',
     'Kategori',
     'Hizmet türü',
     'Haşere türü',
