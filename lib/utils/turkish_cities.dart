@@ -5,6 +5,21 @@ import 'package:flutter/foundation.dart';
 class TurkishCities {
   static const String defaultCity = 'İzmir';
 
+  /// Provinces an usta can sign up in; same first cities as the ad form
+  /// (web/go/usta-basvuru.html). Opening a province to customers is separate:
+  /// the market location settings on the server decide that.
+  static const List<String> providerCities = ['İzmir', 'İstanbul', 'Ankara'];
+
+  /// [providerCities] plus the usta's own saved province, so a value that is
+  /// already on the account is never replaced by another one.
+  static List<String> providerCityChoices(String? saved) {
+    final own = normalizeCity(saved);
+    return [
+      ...providerCities,
+      if (own != null && !providerCities.contains(own)) own,
+    ];
+  }
+
   static const Map<String, String> cityAliases = {
     'izmir': 'İzmir',
     'istanbul': 'İstanbul',
@@ -21,7 +36,7 @@ class TurkishCities {
     "Afyonkarahisar": ["Merkez", "Sandıklı", "Dinar", "Bolvadin", "Sinanpaşa", "Emirdağ", "Çay", "Şuhut", "Başmakçı", "Bayat", "Dazkırı", "Evciler", "Hocalar", "İhsaniye", "İscehisar", "Kızılören", "Sultandağı"],
     "Ağrı": ["Merkez", "Patnos", "Doğubayazıt", "Diyadin", "Eleşkirt", "Hamur", "Tutak", "Taşlıçay"],
     "Amasya": ["Merkez", "Merzifon", "Suluova", "Taşova", "Gümüşhacıköy", "Hamamözü", "Göynücek"],
-    "Ankara": ["Çankaya", "Keçiören", "Yenimahalle", "Mamak", "Etimesgut", "Sincan", "Altındağ", "Pursaklar", "Gölbaşı", "Polatlı", "Akyurt", "Beypazarı", "Çamlıdere", "Çubuk", "Elmadağ", "Güdül", "Haymana", "Kalecik", "Kızılcahamam", "Nallıhan", "Şereflikoçhisar"],
+    "Ankara": ["Çankaya", "Keçiören", "Yenimahalle", "Mamak", "Etimesgut", "Sincan", "Altındağ", "Pursaklar", "Gölbaşı", "Polatlı", "Akyurt", "Beypazarı", "Çamlıdere", "Çubuk", "Elmadağ", "Güdül", "Haymana", "Kalecik", "Kızılcahamam", "Nallıhan", "Şereflikoçhisar", "Ayaş", "Bala", "Evren", "Kazan"],
     "Antalya": ["Muratpaşa", "Kepez", "Konyaaltı", "Alanya", "Manavgat", "Serik", "Kumluca", "Kaş", "Elmalı", "Finike", "Gazipaşa", "Gündoğmuş", "İbradı", "Kemer", "Akseki", "Aksu", "Döşemealtı", "Demre"],
     "Artvin": ["Merkez", "Hopa", "Arhavi", "Yusufeli", "Şavşat", "Borçka", "Ardanuç", "Murgul"],
     "Aydın": ["Efeler", "Nazilli", "Söke", "Kuşadası", "Didim", "İncirliova", "Çine", "Germencik", "Bozdoğan", "Karpuzlu", "Koçarlı", "Köşk", "Kuyucak", "Sultanhisar", "Yenipazar"],
@@ -50,7 +65,7 @@ class TurkishCities {
     "Hatay": ["Antakya", "İskenderun", "Dörtyol", "Reyhanlı", "Samandağ", "Altınözü", "Arsuz", "Belen", "Defne", "Erzin", "Hassa", "Kırıkhan", "Kumlu", "Payas", "Yayladağı"],
     "Iğdır": ["Merkez", "Aralık", "Karakoyunlu", "Tuzluca"],
     "Isparta": ["Merkez", "Yalvaç", "Eğirdir", "Şarkikaraağaç", "Aksu", "Atabey", "Eğirdir", "Gelendost", "Gönen", "Keçiborlu", "Senirkent", "Sütçüler", "Uluborlu", "Yenişarbademli"],
-    "İstanbul": ["Kadıköy", "Beşiktaş", "Şişli", "Fatih", "Üsküdar", "Maltepe", "Bakırköy", "Kartal", "Pendik", "Ümraniye", "Beyoğlu", "Sarıyer", "Zeytinburnu", "Kağıthane", "Ataşehir", "Avcılar", "Bağcılar", "Bahçelievler", "Bayrampaşa", "Beykoz", "Beylikdüzü", "Büyükçekmece", "Çatalca", "Çekmeköy", "Esenler", "Esenyurt", "Eyüpsultan", "Gaziosmanpaşa", "Güngören", "Küçükçekmece", "Sancaktepe", "Sultangazi", "Şile", "Sultangazi", "Tuzla"],
+    "İstanbul": ["Kadıköy", "Beşiktaş", "Şişli", "Fatih", "Üsküdar", "Maltepe", "Bakırköy", "Kartal", "Pendik", "Ümraniye", "Beyoğlu", "Sarıyer", "Zeytinburnu", "Kağıthane", "Ataşehir", "Avcılar", "Bağcılar", "Bahçelievler", "Bayrampaşa", "Beykoz", "Beylikdüzü", "Büyükçekmece", "Çatalca", "Çekmeköy", "Esenler", "Esenyurt", "Eyüpsultan", "Gaziosmanpaşa", "Güngören", "Küçükçekmece", "Sancaktepe", "Sultangazi", "Şile", "Tuzla", "Adalar", "Arnavutköy", "Başakşehir", "Silivri", "Sultanbeyli"],
     "İzmir": ["Bornova", "Karşıyaka", "Konak", "Buca", "Çiğli", "Gaziemir", "Bayraklı", "Aliağa", "Balçova", "Bayındır", "Bergama", "Beydağ", "Çeşme", "Dikili", "Foça", "Güzelbahçe", "Karabağlar", "Karaburun", "Kemalpaşa", "Kınık", "Kiraz", "Menderes", "Menemen", "Narlıdere", "Ödemiş", "Seferihisar", "Selçuk", "Tire", "Torbalı", "Urla"],
     "Kahramanmaraş": ["Onikişubat", "Dulkadiroğlu", "Elbistan", "Afşin", "Andırın", "Çağlayancerit", "Ekinözü", "Göksun", "Nurhak", "Pazarcık", "Türkoğlu"],
     "Karabük": ["Merkez", "Safranbolu", "Eflani", "Eskipazar", "Ovacık", "Yenice"],

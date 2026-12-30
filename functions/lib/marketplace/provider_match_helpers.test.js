@@ -62,6 +62,15 @@ const provider_match_helpers_1 = require("./provider_match_helpers");
     const result = (0, provider_match_helpers_1.providerCoversLocation)({ uid: 'p1', serviceCity: 'İzmir', serviceDistricts: ['Bornova'] }, { city: 'İzmir', district: 'Konak', neighborhood: 'Kahramanlar' });
     strict_1.default.equal(result, true);
 });
+(0, node_test_1.default)('providerCoversLocation: an İstanbul/Fatih usta does not cover the Fatih neighborhood of İzmir', () => {
+    const usta = { uid: 'p1', serviceCity: 'İstanbul', serviceDistricts: ['Fatih'], serviceAreas: ['İstanbul/Fatih'] };
+    strict_1.default.equal((0, provider_match_helpers_1.providerCoversLocation)(usta, { city: 'İzmir', district: 'Gaziemir', neighborhood: 'Fatih' }), false);
+    strict_1.default.equal((0, provider_match_helpers_1.providerCoversLocation)(usta, { city: 'İstanbul', district: 'Kadıköy', neighborhood: 'Moda' }), true);
+});
+(0, node_test_1.default)('providerCoversLocation: areas without a province still match by their label', () => {
+    const usta = { uid: 'p1', serviceAreas: ['Alsancak'] };
+    strict_1.default.equal((0, provider_match_helpers_1.providerCoversLocation)(usta, { city: 'İzmir', district: 'Konak', neighborhood: 'Alsancak' }), true);
+});
 (0, node_test_1.default)('providerCoversLocation: still rejects a job in a different city', () => {
     const result = (0, provider_match_helpers_1.providerCoversLocation)({ uid: 'p1', serviceCity: 'İzmir', serviceDistricts: ['Konak'] }, { city: 'Ankara', district: 'Çankaya', neighborhood: '' });
     strict_1.default.equal(result, false);

@@ -128,6 +128,28 @@ void main() {
       },
     );
 
+    test('an İstanbul/Fatih usta does not cover the Fatih area of İzmir', () {
+      final provider = _provider(
+        serviceCity: 'İstanbul',
+        serviceDistricts: const ['Fatih'],
+        serviceAreas: const ['İstanbul/Fatih'],
+      );
+      final izmir = _job(
+        city: 'İzmir',
+        district: 'Gaziemir',
+        neighborhood: 'Fatih',
+        location: 'Fatih, Gaziemir, İzmir',
+      );
+      final istanbul = _job(
+        city: 'İstanbul',
+        district: 'Kadıköy',
+        neighborhood: 'Moda',
+        location: 'Moda, Kadıköy, İstanbul',
+      );
+      expect(ProviderJobMatchHelpers.doesProviderCoverJob(provider, izmir), isFalse);
+      expect(ProviderJobMatchHelpers.doesProviderCoverJob(provider, istanbul), isTrue);
+    });
+
     test('does not cover a job in a different city', () {
       final provider = _provider(
         serviceCity: 'İzmir',

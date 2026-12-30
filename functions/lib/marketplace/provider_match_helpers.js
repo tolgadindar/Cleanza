@@ -13,6 +13,7 @@ exports.interviewApproved = interviewApproved;
 exports.isActiveProvider = isActiveProvider;
 exports.isEligibleNormalProvider = isEligibleNormalProvider;
 exports.isEligibleDiscoveryProvider = isEligibleDiscoveryProvider;
+const tr_provinces_1 = require("../admin/tr_provinces");
 const category_id_registry_1 = require("./category_id_registry");
 const text_normalize_1 = require("./text_normalize");
 function stringList(raw) {
@@ -104,6 +105,11 @@ function parseLocationString(raw) {
         .split(',')
         .map((part) => part.trim())
         .filter(text_normalize_1.hasText);
+    // The usta screens save "İzmir/Konak".
+    const slash = parts.length === 1 ? parts[0].split('/') : [];
+    if (slash.length === 2 && (0, tr_provinces_1.canonicalProvince)(slash[0])) {
+        return { city: slash[0].trim(), district: slash[1].trim() };
+    }
     if (parts.length >= 3) {
         return { neighborhood: parts[0], district: parts[1], city: parts[2] };
     }
@@ -228,7 +234,10 @@ function providerCoversLocation(provider, location) {
         if (jobCity && areaCity && jobCity === areaCity) {
             return true;
         }
-        if (areaLabel) {
+        // A label is free text: "İstanbul/Fatih" must not match the Fatih
+        // neighborhood of İzmir.
+        const otherProvince = jobCity && (0, tr_provinces_1.canonicalProvince)(area.city) && areaCity !== jobCity;
+        if (areaLabel && !otherProvince) {
             if (jobNeighborhood && areaLabel.includes(jobNeighborhood))
                 return true;
             if (jobDistrict && areaLabel.includes(jobDistrict))

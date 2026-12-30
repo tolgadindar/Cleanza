@@ -67,6 +67,17 @@ test('providerCoversLocation: city-wide coverage — a provider registered for o
   assert.equal(result, true);
 });
 
+test('providerCoversLocation: an İstanbul/Fatih usta does not cover the Fatih neighborhood of İzmir', () => {
+  const usta = { uid: 'p1', serviceCity: 'İstanbul', serviceDistricts: ['Fatih'], serviceAreas: ['İstanbul/Fatih'] };
+  assert.equal(providerCoversLocation(usta, { city: 'İzmir', district: 'Gaziemir', neighborhood: 'Fatih' }), false);
+  assert.equal(providerCoversLocation(usta, { city: 'İstanbul', district: 'Kadıköy', neighborhood: 'Moda' }), true);
+});
+
+test('providerCoversLocation: areas without a province still match by their label', () => {
+  const usta = { uid: 'p1', serviceAreas: ['Alsancak'] };
+  assert.equal(providerCoversLocation(usta, { city: 'İzmir', district: 'Konak', neighborhood: 'Alsancak' }), true);
+});
+
 test('providerCoversLocation: still rejects a job in a different city', () => {
   const result = providerCoversLocation(
     { uid: 'p1', serviceCity: 'İzmir', serviceDistricts: ['Konak'] },

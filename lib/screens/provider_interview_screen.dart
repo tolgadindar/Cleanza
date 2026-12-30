@@ -37,6 +37,7 @@ class ProviderInterviewListTileSurface extends StatelessWidget {
 /// Required fields of the application, in the order they appear on screen.
 enum _Field {
   category('Ana uzmanlık'),
+  city('İl'),
   districts('İlçe'),
   neighborhoods('Mahalle'),
   ack('Onay kutusu');
@@ -67,7 +68,6 @@ class _ProviderInterviewScreenState
     extends ConsumerState<ProviderInterviewScreen> {
   static const int _maxCategories = 3;
   static const int _maxDistricts = 5;
-  static const String _defaultCity = 'İzmir';
 
   static const List<String> _stepTitles = ['Uzmanlık ve Bölge', 'Onay'];
 
@@ -108,7 +108,9 @@ class _ProviderInterviewScreenState
   // hızında yüklenir — burada tek bir onay yeterli.
   bool _ackConfirmed = false;
 
-  String _serviceCity = _defaultCity;
+  // Null until the usta picks it: a preselected İzmir is easy to miss for
+  // someone who works in İstanbul or Ankara.
+  String? _serviceCity;
   final List<String> _selectedDistricts = [];
   final TextEditingController _neighborhoodController = TextEditingController();
   bool _acceptsEmergencyJobs = false;
@@ -155,7 +157,8 @@ class _ProviderInterviewScreenState
     _ackConfirmed = verification['officialInterviewRequired'] == true;
 
     _serviceCity =
-        TurkishCities.normalizeCity(user.serviceCity) ?? _defaultCity;
+        TurkishCities.normalizeCity(user.serviceCity) ??
+        TurkishCities.normalizeCity(user.city);
     if (user.serviceDistricts != null && user.serviceDistricts!.isNotEmpty) {
       final validDistricts = TurkishCities.districtsForCity(_serviceCity);
       for (final district in user.serviceDistricts!.take(_maxDistricts)) {
@@ -784,12 +787,18 @@ class _ProviderInterviewScreenState
       ),
       SizedBox(height: 8.h),
       SafeDropdownButtonFormField(
+        key: _fieldKeys[_Field.city],
         name: 'provider-interview-service-city',
         value: _serviceCity,
         normalizeAsCity: true,
-        fallbackToFirstItem: true,
-        decoration: _inputDecoration(colorScheme, label: 'Hizmet ili *'),
-        items: const [TurkishCities.defaultCity],
+        decoration: _inputDecoration(
+          colorScheme,
+          label: 'Hizmet ili *',
+          errorText: _errorFor(0, _Field.city),
+        ),
+        items: TurkishCities.providerCityChoices(
+          widget.user.serviceCity ?? widget.user.city,
+        ),
         onChanged: (val) {
           if (val == null) return;
           setState(() {
@@ -810,7 +819,9 @@ class _ProviderInterviewScreenState
       ),
       SizedBox(height: 4.h),
       Text(
-        'Hizmet verebileceğin en fazla 5 ilçeyi seç. En az 1 ilçe zorunludur.',
+        _serviceCity == null
+            ? 'Önce hizmet ilini seç, ilçeler burada açılır.'
+            : 'Hizmet verebileceğin en fazla 5 ilçeyi seç. En az 1 ilçe zorunludur.',
         style: TextStyle(
           color: colorScheme.onSurface.withOpacity(0.75),
           fontSize: 13.sp,
@@ -876,7 +887,11 @@ class _ProviderInterviewScreenState
         decoration: _inputDecoration(
           colorScheme,
           label: 'Mahalle veya hizmet bölgeleri *',
-          hint: 'Örn: Alsancak, Göztepe, Evka-3 (virgülle ayırabilirsin)',
+          hint: switch (_serviceCity) {
+            'İstanbul' => 'Örn: Moda, Levent, Florya (virgülle ayırabilirsin)',
+            'Ankara' => 'Örn: Kızılay, Çayyolu, Batıkent (virgülle ayırabilirsin)',
+            _ => 'Örn: Alsancak, Göztepe, Evka-3 (virgülle ayırabilirsin)',
+          },
           errorText: _errorFor(0, _Field.neighborhoods),
         ),
       ),
@@ -1076,7 +1091,7 @@ class _ProviderInterviewScreenState
                 ? '—'
                 : _additionalCategories.join(', '),
           ),
-          _summaryRow('Hizmet ili', _serviceCity),
+          _summaryRow('Hizmet ili', _serviceCity ?? '-'),
           _summaryRow(
             'Hizmet ilçeleri',
             _selectedDistricts.isEmpty ? '—' : _selectedDistricts.join(', '),
@@ -1382,6 +1397,7 @@ class _ProviderInterviewScreenState
           else if (_selectedCount > _maxCategories)
             _Field.category:
                 'En fazla 3 uzmanlık seçebilirsin. Cleanza kalite için her işi yapan usta kabul etmez.',
+          if (_serviceCity == null) _Field.city: 'Hizmet ilini seçmelisin.',
           if (_selectedDistricts.isEmpty)
             _Field.districts: 'En az 1 hizmet ilçesi seçmelisin.'
           else if (_selectedDistricts.length > _maxDistricts)
