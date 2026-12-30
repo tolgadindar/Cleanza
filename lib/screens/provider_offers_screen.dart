@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../services/firestore_service.dart';
 import '../features/auth/controller/firestore_provider.dart';
 import '../features/cleanza_quotes/provider_quotes_banner.dart';
 import '../features/fixed_prices/provider_fixed_orders_screen.dart';
@@ -152,16 +153,32 @@ class _ProviderOffersBody extends ConsumerWidget {
                             style: TextStyle(color: AppTheme.textCream),
                           ),
                         ),
-                        error: (_, __) => ListTile(
-                          leading: Icon(
-                            Icons.error,
-                            color: AppTheme.accentMustard,
-                          ),
-                          title: Text(
-                            'İş bilgisi alınamadı',
-                            style: TextStyle(color: AppTheme.textCream),
-                          ),
-                        ),
+                        error: (error, _) {
+                          final closed = FirestoreService.isJobClosedToViewer(
+                            error,
+                          );
+                          return ListTile(
+                            leading: Icon(
+                              closed ? Icons.lock_outline : Icons.error,
+                              color: AppTheme.accentMustard,
+                            ),
+                            title: Text(
+                              closed
+                                  ? 'Bu iş artık teklife açık değil'
+                                  : 'İş bilgisi alınamadı',
+                              style: TextStyle(color: AppTheme.textCream),
+                            ),
+                            subtitle: closed
+                                ? Text(
+                                    'Senin teklifin: '
+                                    '${providerPricing.providerAmount.toStringAsFixed(0)} TL',
+                                    style: TextStyle(
+                                      color: AppTheme.secondaryGrey,
+                                    ),
+                                  )
+                                : null,
+                          );
+                        },
                       );
                     },
                   ),
