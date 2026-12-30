@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/locality/locality_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/searchable_dropdown_field.dart';
+import '../common/use_my_location_button.dart';
 import 'job_form_section.dart';
 
 class StructuredAddressSelection {
@@ -168,6 +169,29 @@ class _StructuredAddressFieldsState extends State<StructuredAddressFields> {
 
     return Column(
       children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: UseMyLocationButton(
+            onAccepted: (city, district) {
+              final known = LocalityService.normalizeCity(city);
+              if (known == null) {
+                // The address list has no İstanbul yet (closed to customers).
+                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                  SnackBar(content: Text('$city için henüz adres alamıyoruz.')),
+                );
+                return;
+              }
+              setState(() {
+                _city = known;
+                _district = LocalityService.normalizeDistrict(_city, district);
+                _neighborhood = null;
+                _refreshDistricts();
+              });
+              _emit();
+            },
+          ),
+        ),
+        const SizedBox(height: 12),
         JobFormSection(
           title: 'İl',
           child: SearchableDropdownField(

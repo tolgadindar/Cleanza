@@ -28,6 +28,9 @@ void main() {
       expect(appHeaders, contains('X-Frame-Options'));
 
       final adminHeaders = jsonEncode(admin['headers']);
+      // "Konumumu kullan" runs on both; the landing site asks for nothing.
+      expect(appHeaders, contains('geolocation=(self)'));
+      expect(adminHeaders, contains('geolocation=(self)'));
       expect(adminHeaders, contains('X-Robots-Tag'));
       expect(adminHeaders, contains('noindex'));
       expect(adminHeaders, contains('DENY'));

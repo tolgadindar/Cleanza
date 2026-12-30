@@ -81,7 +81,7 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>İş kanıtı için video çekerken ses kaydı için mikrofon erişimi gerekir.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Yakınınızdaki ustaları göstermek ve hizmet talebinizi eşleştirmek için konumunuza erişim gerekir.</string>
+	<string>Yakınınızdaki ustaları göstermek, hizmet talebinizi eşleştirmek ve il ile ilçenizi önermek için konumunuza erişim gerekir.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
