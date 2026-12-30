@@ -23,6 +23,7 @@ exports.runFixedPriceOrderExpiry = runFixedPriceOrderExpiry;
  */
 const https_1 = require("firebase-functions/v2/https");
 const scheduler_1 = require("firebase-functions/v2/scheduler");
+const admin_control_center_1 = require("../admin/admin_control_center");
 const phone_identity_registry_1 = require("../identity/phone_identity_registry");
 const phone_verification_core_1 = require("../identity/phone_verification_core");
 const legal_acceptance_assert_1 = require("../legal/legal_acceptance_assert");
@@ -33,6 +34,7 @@ const staff_alert_1 = require("../notifications/staff_alert");
 const cleanza_pricing_1 = require("../pricing/cleanza_pricing");
 const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
+const customer_job_create_sandbox_context_1 = require("./customer_job_create_sandbox_context");
 const fixed_price_core_1 = require("./fixed_price_core");
 const fixed_price_order_core_1 = require("./fixed_price_order_core");
 const job_cancelled_statuses_1 = require("./job_cancelled_statuses");
@@ -111,15 +113,28 @@ function jobService(items) {
 }
 /** The normal offer gate, plus what would break the payment after the usta's yes. */
 async function assertUstaCanTake(providerId, usta, job) {
+    if (job.isTestData === true && usta.isTestAccount === true) {
+        // A test usta has no training record and cannot open an iyzico account, so
+        // the full gate would end every trial here. Only the server writes these
+        // markers, and checkout has its own check: no payment starts from this.
+        (0, admin_control_center_1.assertEnvironmentIsolation)(usta, 'sandbox', text(job.testRunId));
+        assertNotBusy(usta, text(job.id));
+        return;
+    }
     // The job is hidden from every usta, the chosen one is the exception.
     await (0, provider_offer_eligibility_1.assertProviderCanSubmitOffer)({ providerId, provider: usta, job: { ...job, visibleToNormalProviders: true } });
     assertPayable(usta, await read('providerFinancePrivate', providerId), text(job.id));
 }
-function assertPayable(usta, finance, jobId) {
+function assertNotBusy(usta, jobId) {
     const active = text(usta.activeJobId);
     if (active && active !== jobId) {
         throw new https_1.HttpsError('failed-precondition', 'Devam eden bir işiniz var. Onu bitirince bu siparişi onaylayabilirsiniz.');
     }
+}
+function assertPayable(usta, finance, jobId) {
+    assertNotBusy(usta, jobId);
+    if (usta.isTestAccount === true)
+        return; // see assertUstaCanTake
     // Without an iyzico account the customer could not pay (seen 2026-10-03).
     if (!text(finance.subMerchantKey)) {
         throw new https_1.HttpsError('failed-precondition', 'Ödeme hesabınız hazır değil. Önce IBAN ve vergi bilgilerinizi tamamlayın.');
@@ -131,14 +146,17 @@ async function quoteFixedPriceOrderHandler(request) {
         await (0, abuse_rate_limit_1.assertUserRateLimit)({ subjectId: uid, action: 'quoteFixedPriceOrder', ...abuse_rate_limit_1.RATE_LIMITS.quoteFixedPriceOrder });
     }
     const data = request.data ?? {};
+    const customer = uid ? await read('users', uid) : {};
     const quote = await quoteOrder({
         customerId: uid,
-        customer: uid ? await read('users', uid) : {},
+        customer,
         providerId: text(data.providerId),
         city: fixed_price_order_core_1.FIXED_PRICE_ORDER_CITY,
         district: text(data.district),
         neighborhood: '',
         items: data.items,
+        // The same test run the job itself will carry (undefined for real customers).
+        testRunId: (0, customer_job_create_sandbox_context_1.resolveCustomerJobCreateSandboxContext)(customer, uid, {}).jobSandboxTestRunId,
     });
     return { total: quote.total };
 }
@@ -298,8 +316,9 @@ async function respondFixedPriceOrderHandler(request) {
         await (0, legal_acceptance_assert_1.assertLegalRequirements)({
             uid,
             actionKey: legal_acceptance_assert_1.LegalProtectedAction.providerOfferSubmit,
+            // No test run, as in submitProviderOffer: a test usta accepts the terms
+            // under their own run id, not the customer's.
             isTestData: job.isTestData === true,
-            testRunId: text(job.testRunId),
         });
         await assertUstaCanTake(uid, await read('users', uid), { ...job, id: jobId });
     }

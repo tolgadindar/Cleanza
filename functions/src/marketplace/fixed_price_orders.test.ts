@@ -71,13 +71,14 @@ sdk.adminFirestore = () => ({
 sdk.adminFieldValue = () => FieldValue;
 sdk.adminTimestamp = () => ({ now: () => 'now', fromDate: (d: Date) => d.toISOString() });
 
+const legalInputs: Doc[] = [];
 const { HttpsError } = require('firebase-functions/v2/https');
 require('../security/abuse_rate_limit').assertUserRateLimit = async () => undefined;
 const phone = require('../identity/phone_verification_core');
 let phoneVerified = true;
 phone.loadTrustedPhoneState = async () => ({ phoneVerified, phoneNumberE164: '' });
 phone.assertProviderCanSubmitOffer = async () => undefined;
-require('../legal/legal_acceptance_assert').assertLegalRequirements = async () => undefined;
+require('../legal/legal_acceptance_assert').assertLegalRequirements = async (input: Doc) => void legalInputs.push(input);
 require('../admin/market_location_management').assertMarketLocationAllowed = async () => ({ categoryOverrides: {} });
 require('./resolve_service_availability').resolveServiceAvailability = async () => {
   throw new Error('an order looks for no other usta');
@@ -246,9 +247,9 @@ describe('ordering at a fixed price', () => {
 
   it('lets a test account try it while closed, with test ustas only', async () => {
     store.set('system_settings/fixedPrices', { customerOpen: false });
-    store.set('users/musteri', { ...store.get('users/musteri'), isTestAccount: true });
+    store.set('users/musteri', { ...store.get('users/musteri'), isTestAccount: true, testRunId: 'run1' });
     await assert.rejects(quote('musteri'), /henüz açık değil/);
-    store.set('users/usta1', { ...store.get('users/usta1'), isTestAccount: true });
+    store.set('users/usta1', { ...store.get('users/usta1'), isTestAccount: true, isTestData: true, testRunId: 'run1' });
     store.set('providerFixedPrices/usta1', { ...store.get('providerFixedPrices/usta1'), isTestData: true });
     assert.equal((await quote('musteri')).total, 1475);
     assert.ok((await getPublicProviderProfileHandler(as('musteri', { providerId: 'usta1' }))).order);
@@ -258,6 +259,29 @@ describe('ordering at a fixed price', () => {
     await orders.announceFixedPriceOrder('is1');
     assert.deepEqual(notices[0].channelAllowlist, ['inApp'], 'no SMS or e-mail for test data');
     assert.equal(staffAlerts.length, 0);
+  });
+
+  it('carries a test order to the offer without a payment account, inside one test run', async () => {
+    const marks = { isTestAccount: true, isTestData: true, testRunId: 'run1', environment: 'sandbox' };
+    store.set('system_settings/fixedPrices', { customerOpen: false });
+    store.set('users/musteri', { ...store.get('users/musteri'), ...marks });
+    const usta = { ...store.get('users/usta1'), ...marks };
+    store.set('users/usta1', usta);
+    store.delete('providerFinancePrivate/usta1');
+    gateBlock = 'Zorunlu eğitim tamamlanmamış.';
+
+    assert.equal((await quote('musteri')).total, 1475);
+    for (const wrong of [{ testRunId: 'run2' }, { isTestData: false }, { activeJobId: 'baska' }]) {
+      store.set('users/usta1', { ...usta, ...wrong });
+      await assert.rejects(quote('musteri'), /yeni iş alamıyor/, JSON.stringify(wrong));
+    }
+    store.set('users/usta1', usta);
+    await place();
+    assert.equal(job().testRunId, 'run1');
+    legalInputs.length = 0;
+    await respond(true);
+    assert.equal(offers()[0].status, 'pending');
+    assert.deepEqual([legalInputs[0].isTestData, legalInputs[0].testRunId], [true, undefined]);
   });
 
   it('takes the price and the scope from the server, whatever the app sends', async () => {
