@@ -102,6 +102,11 @@ class _CrmInboxScreenState extends ConsumerState<CrmInboxScreen> {
         'Onay bekleyen ustalar',
         crmInboxProviderApplications,
       );
+      take(
+        ref.watch(unfinishedProviderSignupsProvider),
+        'Kaydını bitirmeyen ustalar',
+        crmInboxUnfinishedProviders,
+      );
     }
     if (CrmPermissionGuard.canReviewProviderCapabilities(widget.staff)) {
       take(
@@ -337,6 +342,7 @@ IconData _kindIcon(CrmInboxKind kind) => switch (kind) {
   CrmInboxKind.productOrder => Icons.shopping_bag_outlined,
   CrmInboxKind.providerLead => Icons.handyman_outlined,
   CrmInboxKind.providerApplication => Icons.verified_user_outlined,
+  CrmInboxKind.providerUnfinished => Icons.hourglass_empty_outlined,
   CrmInboxKind.providerDocument => Icons.description_outlined,
   CrmInboxKind.providerFinance => Icons.account_balance_outlined,
   CrmInboxKind.phoneCall => Icons.phone_in_talk_outlined,

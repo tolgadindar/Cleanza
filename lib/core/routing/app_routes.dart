@@ -75,6 +75,9 @@ class AppRoutes {
   static const String crmDashboardRoute = '/crm/dashboard';
   static const String crmProviderReviewRoute = '/crm/provider-review';
 
+  /// One usta's record (Usta 360); the uid travels as the route argument.
+  static const String crmProviderRoute = '/crm/provider';
+
   /// Shorthand web entry — normalized to [crmDashboardRoute].
   static const String crmRootRoute = '/crm';
 
