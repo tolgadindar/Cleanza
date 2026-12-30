@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../services/firestore_service.dart';
 import '../widgets/shell/cleanza_workspace_app_bar.dart';
 import '../core/shell/workspace_destinations.dart';
 import 'package:geolocator/geolocator.dart';
@@ -644,13 +645,24 @@ class _ProviderJobDetailScreenState
           child: CircularProgressIndicator(color: AppTheme.textCream),
         ),
       ),
-      error: (err, stack) => Scaffold(
-        appBar: const CleanzaWorkspaceAppBar(
-          workspace: WorkspaceKind.provider,
-          title: 'Hata',
-        ),
-        body: Center(child: Text('Hata: $err')),
-      ),
+      error: (err, stack) {
+        final closed = FirestoreService.isJobClosedToViewer(err);
+        return Scaffold(
+          appBar: CleanzaWorkspaceAppBar(
+            workspace: WorkspaceKind.provider,
+            title: closed ? 'İş Kapandı' : 'Hata',
+          ),
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                closed ? 'Bu iş artık teklife açık değil.' : 'Hata: $err',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
