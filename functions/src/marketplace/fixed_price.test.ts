@@ -42,10 +42,11 @@ const fakeDb = {
     }),
 };
 const alerts: string[] = [];
+const at = (ms: number) => ({ toMillis: () => ms });
 /* eslint-disable @typescript-eslint/no-var-requires */
 const adminSdk = require('../test_accounts/admin_sdk');
 adminSdk.adminFirestore = () => fakeDb;
-adminSdk.adminFieldValue = () => ({ serverTimestamp: () => 'now' });
+adminSdk.adminFieldValue = () => ({ serverTimestamp: () => at(Date.now()) });
 require('../pricing/finance_config').readFinanceConfig = async () => undefined;
 require('../security/abuse_rate_limit').assertUserRateLimit = async () => undefined;
 require('../notifications/staff_alert').notifyStaffOfEvent = async (_t: string, body: string) => void alerts.push(body);
@@ -56,6 +57,7 @@ staff.assertStaffPermission = (_ctx: unknown, scope: string) => {
   if (!staffMay || scope !== 'providers.read') throw new Error('yetki yok');
 };
 const {
+  fixedPriceReminderHandler,
   getFixedPriceComparisonHandler,
   getMyFixedPricesHandler,
   getPublicProviderProfileHandler,
@@ -248,6 +250,62 @@ describe('fixed price callables', () => {
     assert.ok(none.otherDistricts.includes('Konak') && none.otherDistricts.includes('Bornova'));
     await assert.rejects(compare({ ...search, jobId: 'yok' }), /iş seçin/);
     await assert.rejects(compare({ ...search, district: 'Kadıköy' }), /ilçe seçin/);
+  });
+
+  it('asks for the missing step, and is quiet for 24 hours after it is closed', async () => {
+    const card = (event?: string, uid: string | null = 'usta1') => fixedPriceReminderHandler(call(uid, { event }));
+    assert.deepEqual(await card(), { show: true, step: 'start', jobCount: 0, feeCount: 0 });
+    await save({ prices: { klozet_kapagi: 400, sifon: 500 }, fees: {} });
+    assert.deepEqual(await card(), { show: true, step: 'fees', jobCount: 2, feeCount: 0 });
+    await save({ prices: {}, fees: { Buca: 0 } });
+    assert.deepEqual(await card(), { show: true, step: 'jobs', jobCount: 0, feeCount: 1 });
+
+    await card('dismissed');
+    const paused = await card();
+    assert.equal(paused.show, false);
+    assert.ok(paused.againInMs! > 23.9 * 3600_000 && paused.againInMs! <= 24 * 3600_000);
+    const saved = store.get('fixedPriceReminders/usta1') as Doc;
+    store.set('fixedPriceReminders/usta1', { ...saved, dismissedAt: at(Date.now() - 24 * 3600_000 - 1) });
+    assert.equal((await card()).show, true);
+
+    await save();
+    assert.deepEqual(await card(), { show: false });
+    await assert.rejects(card(undefined, null), /Giriş gerekli/);
+    await assert.rejects(card('silindi'), /Bilinmeyen/);
+    // Not for customers, unapproved ustas or a service without jobs; nothing is recorded for them.
+    store.set('users/bekleyen', { ...plumber, providerStatus: 'pending_review' });
+    store.set('users/ilaclama', { ...plumber, serviceCategories: ['pest_control'] });
+    for (const uid of ['musteri', 'bekleyen', 'ilaclama']) {
+      assert.deepEqual(await card('shown', uid), { show: false });
+      assert.ok(!store.has(`fixedPriceReminders/${uid}`));
+    }
+  });
+
+  it('counts who saw the card, who tapped it and who finished after it', async () => {
+    const card = (uid: string, event: string) => fixedPriceReminderHandler(call(uid, { event }));
+    const counts = async () => Object.fromEntries(
+      (await listProviderFixedPricesHandler(call('ekip'))).ustas.map((u) => [u.providerId, Object.values(u.reminder)]),
+    );
+    for (const id of ['gordu', 'basti', 'tamamladi', 'onceden']) store.set(`users/${id}`, plumber);
+    store.set('users/test', { ...plumber, isTestAccount: true });
+    // Finished before the card existed, then edited: not the card's result.
+    store.set('providerFixedPrices/onceden', { city: 'İzmir', prices: { sifon: 500 }, fees: { Buca: 0 }, confirmedAt: at(1) });
+    store.set('fixedPriceReminders/onceden', { shownAt: at(2) });
+    await save({}, 'onceden');
+    for (const id of ['gordu', 'basti', 'tamamladi', 'test']) await card(id, 'shown');
+    const firstSeen = (store.get('fixedPriceReminders/gordu') as Doc).shownAt;
+    await card('gordu', 'shown');
+    assert.equal((store.get('fixedPriceReminders/gordu') as Doc).shownAt, firstSeen);
+    await card('basti', 'opened');
+    await card('tamamladi', 'opened');
+    await save({}, 'tamamladi');
+    assert.deepEqual(await counts(), {
+      usta1: [false, false, false],
+      gordu: [true, false, false],
+      basti: [true, true, false],
+      tamamladi: [true, true, true],
+      onceden: [true, false, false],
+    });
   });
 
   it('passes a job suggestion to the team, but not one of a test account', async () => {

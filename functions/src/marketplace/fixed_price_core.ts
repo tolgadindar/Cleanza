@@ -244,6 +244,29 @@ export function compareFixedPrices(params: {
   };
 }
 
+export const FIXED_PRICE_REMINDER_PAUSE_MS = 24 * 60 * 60 * 1000;
+
+/** What the usta still has to enter; null once there is a price and a district. */
+export function missingFixedPriceStep(jobCount: number, feeCount: number): 'start' | 'jobs' | 'fees' | null {
+  if (jobCount > 0 && feeCount > 0) return null;
+  if (jobCount > 0) return 'fees';
+  return feeCount > 0 ? 'jobs' : 'start';
+}
+
+/** The usta's own numbers, a price for a service they left not counted. */
+export function fixedPriceProgress(
+  user: Record<string, unknown>,
+  saved: { prices: Record<string, number>; fees: Record<string, number> },
+) {
+  return {
+    jobCount: fixedPriceJobsFor(user).filter((job) => saved.prices[job.id] !== undefined).length,
+    feeCount: Object.keys(saved.fees).length,
+  };
+}
+
+/** First times, in ms, of the home page reminder; null = never. */
+export type FixedPriceReminderTimes = { shownAtMs: number | null; openedAtMs: number | null; completedAtMs: number | null };
+
 export type FixedPriceEntry = {
   providerId: string;
   name: string;
@@ -256,6 +279,8 @@ export type FixedPriceEntry = {
   prices: { title: string; amount: number }[];
   fees: { district: string; amount: number }[];
   confirmedAtMs: number | null;
+  /** The home page card: who saw it, who tapped it, who finished after seeing it. */
+  reminder: { seen: boolean; opened: boolean; completed: boolean };
 };
 
 /**
@@ -266,6 +291,7 @@ export function fixedPriceEntry(
   providerId: string,
   user: Record<string, unknown>,
   saved: { city?: unknown; prices: Record<string, number>; fees: Record<string, number>; confirmedAtMs: number | null } | null,
+  card: FixedPriceReminderTimes = { shownAtMs: null, openedAtMs: null, completedAtMs: null },
 ): FixedPriceEntry | null {
   const jobs = fixedPriceJobsFor(user);
   if (jobs.length === 0 || user.isTestAccount === true) return null;
@@ -287,5 +313,12 @@ export function fixedPriceEntry(
     prices,
     fees,
     confirmedAtMs: saved?.confirmedAtMs ?? null,
+    reminder: {
+      seen: card.shownAtMs !== null,
+      opened: card.openedAtMs !== null,
+      // Prices finished before the card existed are not the card's result.
+      completed: filled === 2 && card.shownAtMs !== null && card.completedAtMs !== null
+        && card.completedAtMs >= card.shownAtMs,
+    },
   };
 }

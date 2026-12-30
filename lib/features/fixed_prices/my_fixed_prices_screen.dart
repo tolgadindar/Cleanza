@@ -12,6 +12,7 @@ import '../products/product_install_areas.dart';
 import '../products/product_marketplace_models.dart' show formatTry;
 import '../products/widgets/product_ui.dart';
 import 'fixed_price_models.dart';
+import 'fixed_price_reminder_card.dart';
 import 'fixed_price_service.dart';
 
 String _errorText(Object e) =>
@@ -139,6 +140,7 @@ class _MyFixedPricesScreenState extends ConsumerState<MyFixedPricesScreen> {
         await send(ask);
       }
       if (!mounted) return;
+      ref.invalidate(fixedPriceReminderProvider);
       setState(() => _dirty = false);
       showThemedSnackBar(
         context,

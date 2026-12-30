@@ -6,6 +6,7 @@ import '../../features/fixed_prices/fixed_price_models.dart';
 import '../../features/fixed_prices/fixed_price_service.dart';
 import '../../features/products/product_install_areas.dart';
 import '../../features/products/product_marketplace_models.dart' show formatTry;
+import '../../features/products/widgets/product_ui.dart' show SectionCard, mutedText, titleText;
 import '../../models/staff_model.dart';
 import '../../widgets/shell/cleanza_workspace_app_bar.dart';
 import 'crm_provider_360_screen.dart';
@@ -116,6 +117,21 @@ class _CrmFixedPricesScreenState extends ConsumerState<CrmFixedPricesScreen> {
               onChanged: (c) => setState(() => _city = c ?? city),
             ),
             const SizedBox(height: 12),
+            SectionCard(
+              key: const ValueKey('fixed-price-reminder-counts'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  titleText('Ana ekrandaki hatırlatma kartı'),
+                  const SizedBox(height: 8),
+                  mutedText('Kartı gören usta: ${inCity.where((e) => e.sawReminder).length}'),
+                  mutedText('Butona basan usta: ${inCity.where((e) => e.openedFromReminder).length}'),
+                  mutedText('Kartı gördükten sonra fiyat girişini tamamlayan usta: '
+                      '${inCity.where((e) => e.completedAfterReminder).length}'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -171,6 +187,14 @@ class _EntryTile extends StatelessWidget {
             ),
           if (saved != null)
             Text('Son kayıt: ${two(saved.day)}.${two(saved.month)}.${saved.year}', style: muted),
+          Text(
+            entry.openedFromReminder
+                ? 'Hatırlatma kartının butonuna bastı'
+                : entry.sawReminder
+                    ? 'Hatırlatma kartını gördü, butona basmadı'
+                    : 'Hatırlatma kartını henüz görmedi',
+            style: muted,
+          ),
           TextButton(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(

@@ -20,6 +20,7 @@ Map<String, Object?> _usta(
   String status, {
   List<Map<String, Object>> prices = const [],
   List<Map<String, Object>> fees = const [],
+  Map<String, bool>? reminder,
 }) =>
     {
       'providerId': name,
@@ -27,6 +28,7 @@ Map<String, Object?> _usta(
       'city': city,
       'services': ['Su Tesisatı'],
       'status': status,
+      if (reminder != null) 'reminder': reminder,
       'jobCount': 5,
       'prices': prices,
       'fees': fees,
@@ -46,10 +48,10 @@ class _FakeService implements FixedPriceService {
       ], fees: [
         {'district': 'Bornova', 'amount': 250},
         {'district': 'Buca', 'amount': 0},
-      ]),
+      ], reminder: {'seen': true, 'opened': true, 'completed': true}),
       _usta('Can Demir', 'İzmir', 'partial', prices: [
         {'title': 'Sifon değişimi', 'amount': 500},
-      ]),
+      ], reminder: {'seen': true, 'opened': false, 'completed': false}),
       _usta('Deniz Ak', 'İzmir', 'none'),
       _usta('Efe Can', 'Manisa', 'none'),
       _usta('Filiz Su', '', 'none'),
@@ -78,6 +80,9 @@ void main() {
     await _pump(tester, _FakeService());
     expect(find.text('Hepsi (3)'), findsOneWidget);
     expect(find.text('Fiyat girdi (1)'), findsOneWidget);
+    expect(find.text('Kartı gören usta: 2'), findsOneWidget);
+    expect(find.text('Butona basan usta: 1'), findsOneWidget);
+    expect(find.text('Kartı gördükten sonra fiyat girişini tamamlayan usta: 1'), findsOneWidget);
     expect(find.text('Efe Can'), findsNothing);
     await tester.tap(find.text('Girmedi (1)'));
     await tester.pumpAndSettle();

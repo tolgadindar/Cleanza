@@ -32,6 +32,11 @@ class FixedPriceService {
     return [for (final id in answer['confirmJobIds'] as List? ?? const []) '$id'];
   }
 
+  Future<FixedPriceReminder> reminder() async => FixedPriceReminder.fromMap(await _call('fixedPriceReminder'));
+
+  /// [event]: shown, opened or dismissed.
+  Future<void> reportReminder(String event) => _call('fixedPriceReminder', {'event': event});
+
   Future<void> suggestJob(String suggestion) =>
       _call('suggestFixedPriceJob', {'suggestion': suggestion});
 

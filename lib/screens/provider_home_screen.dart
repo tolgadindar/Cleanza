@@ -10,6 +10,7 @@ import 'provider_profile_screen.dart'; // Usta Profili
 import 'provider_offers_screen.dart'; // Teklifler Sayfası
 import 'provider_earnings_screen.dart'; // Kazanç Sayfası
 import 'chat_detail_screen.dart'; // Mesaj Detay
+import '../features/fixed_prices/fixed_price_reminder_card.dart';
 import '../features/products/product_marketplace_models.dart';
 import '../features/products/screens/seller_products_screen.dart';
 import '../features/products/widgets/provider_sell_promo_card.dart';
@@ -618,6 +619,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
                         // Cleanza'nın fiyat istediği işler her şeyden önce.
                         if (provider != null)
                           ProviderQuotesBanner(uid: provider.uid),
+                        if (provider != null && provider.isApprovedProvider)
+                          FixedPriceReminderCard(uid: provider.uid),
                         // Eğitim videosu + neden güvenilir + iş nasıl ilerler.
                         ProviderHomeGuide(
                           isApprovedProvider:

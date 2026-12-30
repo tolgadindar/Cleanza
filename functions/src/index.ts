@@ -286,6 +286,7 @@ import { listCommissionInvoices, markCommissionInvoice } from './payments/commis
 import { institutionJobReminders, institutionJobs } from './marketplace/institution_jobs';
 import { getProductSalesPage } from './marketplace/product_sales_page';
 import {
+  fixedPriceReminder,
   getFixedPriceComparison,
   getMyFixedPrices,
   getPublicProviderProfile,
@@ -937,6 +938,7 @@ export {
 };
 export { getProductSalesPage, setProductListingFeatured };
 export {
+  fixedPriceReminder,
   getFixedPriceComparison,
   getMyFixedPrices,
   getPublicProviderProfile,
