@@ -23,6 +23,24 @@ it('separates seller responses, website purchases and CRM totals', () => {
   assert.doesNotMatch(body, /UYARI: Harcama/);
 });
 
+it('usta applications are counted and reported apart from seller applications (30 Dec)', () => {
+  for (const s of ['acildi', 'form_basladi', 'kaydedildi']) {
+    assert.deepEqual(parseLandingStep({ f: 'usta', s, src: 'meta', app: 'facebook' }),
+      { funnel: 'usta', step: s, source: 'meta', app: 'facebook' });
+  }
+  assert.equal(parseLandingStep({ f: 'usta', s: 'siparis_olustu' }), null);
+  const page = readFileSync(join(__dirname, '..', '..', '..', 'web', 'go', 'usta-basvuru.html'), 'utf8');
+  assert.match(page, /m\.stepCounter\(sellerMode \? 'satici' : 'usta'\)/);
+  const sent = [...page.matchAll(/countStep\(([^;]+)\);/g)].flatMap((m) => [...m[1].matchAll(/'([a-z_]+)'/g)].map((x) => x[1]));
+  assert.ok(sent.length >= 8);
+  for (const s of sent) for (const f of ['usta', 'satici']) assert.ok(parseLandingStep({ f, s }), `${f} ${s}`);
+  const { body } = formatDailyGrowthReport('31.12.2026', { status: 'failed' }, { status: 'failed' }, { status: 'failed' }, {
+    day: null, dayLabel: '2026-12-30', satici: { acildi: { toplam: 2 } }, usta: { acildi: { toplam: 10 }, form_basladi: { toplam: 4 } },
+  });
+  assert.match(body, /USTA BAŞVURUSU \(\/go\/usta-basvuru\)[\s\S]*Usta başvuru sayfası açıldı: 10[\s\S]*Başvuruya başladı: 4 \(%40\)/);
+  assert.match(body, /Satıcı sayfası açıldı: 2/);
+});
+
 describe('landing funnel step counter (/go/halletsin, cookie-free)', () => {
   it('accepts a known step sent by sendBeacon as text/plain JSON', () => {
     const hit = parseLandingStep('{"f":"halletsin","s":"acildi","src":"meta","app":"instagram"}');

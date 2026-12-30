@@ -514,6 +514,7 @@ class _ProspectCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final hot = _str(row['bucket']) == 'hot';
     final phone = _str(row['phone']);
+    final place = [_str(row['district']), _str(row['province'])].where((p) => p.isNotEmpty).join(', ');
     final contact = _str(row['contactName']);
     final when = _str(row['callbackWhen']);
     final recallAt = _int(row['recallAtMs']);
@@ -553,8 +554,8 @@ class _ProspectCard extends StatelessWidget {
             runSpacing: 6,
             children: [
               CrmStatusChip(label: _str(row['categoryLabel'])),
-              if (_str(row['district']).isNotEmpty)
-                CrmStatusChip(label: _str(row['district']), color: AppTheme.secondaryGrey),
+              if (place.isNotEmpty)
+                CrmStatusChip(label: place, color: AppTheme.secondaryGrey),
               if (row['usedGoods'] == true)
                 const CrmStatusChip(label: '2. el', color: Colors.lightBlueAccent),
               CrmStatusChip(

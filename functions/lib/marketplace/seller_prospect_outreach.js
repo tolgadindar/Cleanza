@@ -36,6 +36,7 @@ exports.summarizeProspects = summarizeProspects;
  */
 const https_1 = require("firebase-functions/v2/https");
 const scheduler_1 = require("firebase-functions/v2/scheduler");
+const tr_provinces_1 = require("../admin/tr_provinces");
 const crm_workspace_1 = require("../admin/crm_workspace");
 const phone_identity_registry_1 = require("../identity/phone_identity_registry");
 const provider_form_account_1 = require("../identity/provider_form_account");
@@ -58,12 +59,14 @@ exports.SELLER_PROSPECT_SHORT_LINK = 'https://cleanza-app-35ca2.web.app/s';
 /**
  * What Elif says, word for word as the owner approved it on 2026-12-12
  * ("Evet, onaylıyorum": the short 4-sentence opening that hands interested
- * firms to a person). The SMS is the one approved on 2026-12-11. Change any of
- * them only with a new approval.
+ * firms to a person). The SMS is the one approved on 2026-12-11, the İstanbul
+ * and Ankara pitch on 2026-12-30. Change any of them only with a new approval.
  */
 exports.SELLER_PROSPECT_TEXTS = {
     opening: "Merhaba, ben Cleanza'nın yapay zekâ asistanı Elif. {firma} ile mi görüşüyorum? Yarım dakikanızı alabilir miyim?",
     pitch: "Cleanza, İzmir'de dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri.",
+    pitchIstanbul: "Cleanza, dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri. İstanbul'da satıcı ağımızı yeni kuruyoruz.",
+    pitchAnkara: "Cleanza, dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri. Ankara'da satıcı ağımızı yeni kuruyoruz.",
     callbackQuestion: 'Ayrıntıyı yetkili arkadaşımız kısaca anlatsın isteriz; sizi aramasında sakınca var mı?',
     askWhen: 'Hangi saat uygun, kimi sormalıyız?',
     ifYes: 'Teşekkür ederim, arkadaşım belirttiğiniz saatte arayacak. İyi çalışmalar.',
@@ -105,12 +108,13 @@ function spokenFirmName(name) {
 }
 const openingFor = (texts, name) => texts.opening.replace('{firma}', spokenFirmName(name));
 exports.openingFor = openingFor;
+const pitchFor = (texts, province) => province === 'İstanbul' ? texts.pitchIstanbul : province === 'Ankara' ? texts.pitchAnkara : texts.pitch;
 /** Elif's instructions: the approved sentences, quoted, and when to say each. */
-function scriptFor(texts, _category) {
+function scriptFor(texts, _category, province = '') {
     const say = (sentence) => `"${sentence}"`;
     return [
         'Açılış cümlen söylendi: kendini tanıttın, firmayı sordun ve yarım dakika istedin. Tekrar etme.',
-        `Kişi dinlemeyi kabul ederse aynen şunu söyle: ${say(texts.pitch)}`,
+        `Kişi dinlemeyi kabul ederse aynen şunu söyle: ${say(pitchFor(texts, province))}`,
         `Hemen ardından aynen şunu sor: ${say(texts.callbackQuestion)}`,
         `Evet derse aynen şunu sor: ${say(texts.askWhen)} Cevabı dinle, sonra aynen şunu söyle ve görüşmeyi bitir: ${say(texts.ifYes)}`,
         `Hayır derse ya da aranmak istemezse aynen şunu söyle ve görüşmeyi bitir: ${say(texts.ifNo)}`,
@@ -239,6 +243,8 @@ function ownWebHost(raw) {
         return '';
     }
 }
+/** Missing = İzmir (the office's rule); a name that is not a province = unknown, never guessed. */
+const provinceOf = (il) => (text(il) ? (0, tr_provinces_1.canonicalProvince)(il) ?? '' : 'İzmir');
 /** One line of the office's jsonl. Null = not usable. */
 function normalizeProspect(row) {
     const r = (row ?? {});
@@ -250,6 +256,7 @@ function normalizeProspect(row) {
     const email = text(r.eposta).toLowerCase();
     return {
         name,
+        province: provinceOf(r.il),
         district: plain(r.ilce, 60),
         category,
         usedGoods: r.ikinciEl === true,
@@ -353,8 +360,14 @@ async function importOne(row, nowMs) {
         return 'invalid';
     const col = db().collection(exports.SELLER_PROSPECTS_COLLECTION);
     const ref = col.doc((0, phone_identity_registry_1.phoneIdentityKey)(input.phone));
-    if ((await ref.get()).exists)
+    const existing = await ref.get();
+    if (existing.exists) {
+        // Firms imported before 2026-12-30 lost their province: the same line sent again fills it in.
+        if (!text(existing.data()?.province) && text(row.il) && input.province) {
+            await ref.set({ province: input.province }, { merge: true });
+        }
         return 'duplicate';
+    }
     const key = firmKey(input.name, input.district);
     const host = ownWebHost(input.web);
     if (!(await col.where('firmKey', '==', key).limit(1).get()).empty)
@@ -436,13 +449,14 @@ async function noteOnCase(caseId, prospect, state, hotAssignee = '') {
 }
 function caseSubject(prospect) {
     const category = exports.SELLER_PROSPECT_CATEGORIES[text(prospect.category)] ?? text(prospect.category);
-    const place = text(prospect.district);
+    const place = [text(prospect.district), text(prospect.province)].filter(Boolean).join(', ');
     return `Satıcı firma araması: ${text(prospect.name)} (${category}${place ? `, ${place}` : ''})`;
 }
 async function openCase(prospect, phone, caseId) {
     const details = [
         ['Firma', prospect.name],
         ['Kategori', exports.SELLER_PROSPECT_CATEGORIES[text(prospect.category)]],
+        ['İl', prospect.province],
         ['İlçe', prospect.district],
         ['İkinci el', prospect.usedGoods === true ? 'evet' : ''],
         ['Web', prospect.web],
@@ -611,7 +625,7 @@ async function callOne(id, settings, texts, nowMs) {
         caseId: claim.caseId,
         targetName: '',
         toNumber: phone,
-        topic: scriptFor(texts, text(claim.current.category)),
+        topic: scriptFor(texts, text(claim.current.category), text(claim.current.province)),
         firstMessage: (0, exports.openingFor)(texts, text(claim.current.name)),
     });
     console.log('SELLER_PROSPECT_CALL', { prospectId: id, attempt: claim.calls.length, placed: placed.ok });
@@ -664,7 +678,7 @@ async function summarizeProspects(nowMs) {
         states[state] = (states[state] ?? 0) + 1;
     }
     const byId = new Map(snap.docs.map((d) => [d.id, d.data()]));
-    const next = pickProspects((await loadCandidates()).map(asCandidate), (0, exports.dayKeyOf)(nowMs), exports.HARD_DAILY_CAP).map((id) => ({ ad: text(byId.get(id)?.name), kategori: text(byId.get(id)?.category), ilce: text(byId.get(id)?.district) }));
+    const next = pickProspects((await loadCandidates()).map(asCandidate), (0, exports.dayKeyOf)(nowMs), exports.HARD_DAILY_CAP).map((id) => ({ ad: text(byId.get(id)?.name), kategori: text(byId.get(id)?.category), il: text(byId.get(id)?.province), ilce: text(byId.get(id)?.district) }));
     const callsToday = Number((await db().collection(DAYS_COLLECTION).doc((0, exports.dayKeyOf)(nowMs)).get()).data()?.calls) || 0;
     return {
         enabled: settings.enabled,

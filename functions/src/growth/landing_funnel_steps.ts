@@ -107,8 +107,12 @@ export const SATICI_STEPS = [
   { step: 'hata', label: 'Gönderim hatası' },
 ];
 
+/** The usta application on the same page (web/go/usta-basvuru.html), counted apart since 2026-12-30. */
+export const USTA_STEPS = SATICI_STEPS.map((s) => (s.step === 'acildi' ? { ...s, label: 'Usta başvuru sayfası açıldı' } : s));
+
 const FUNNELS: Record<string, ReadonlySet<string>> = {
   satici: new Set(SATICI_STEPS.map((s) => s.step)),
+  usta: new Set(USTA_STEPS.map((s) => s.step)),
   halletsin: new Set(HALLETSIN_STEPS.map((s) => s.step)),
   urunler: new Set(URUNLER_STEPS.map((s) => s.step)),
   urun: new Set(URUN_STEPS.map((s) => s.step)),

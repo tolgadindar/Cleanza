@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.logLandingFunnelStep = exports.SATICI_STEPS = exports.URUN_STEPS = exports.URUNLER_STEPS = exports.HALLETSIN_STEPS = exports.LANDING_FUNNEL_COLLECTION = void 0;
+exports.logLandingFunnelStep = exports.USTA_STEPS = exports.SATICI_STEPS = exports.URUN_STEPS = exports.URUNLER_STEPS = exports.HALLETSIN_STEPS = exports.LANDING_FUNNEL_COLLECTION = void 0;
 exports.parseLandingStep = parseLandingStep;
 exports.isCrawler = isCrawler;
 exports.istanbulDay = istanbulDay;
@@ -109,8 +109,11 @@ exports.SATICI_STEPS = [
     { step: 'lead_istendi', label: 'İzinli Lead çağrısı (Meta teyidi değil)' },
     { step: 'hata', label: 'Gönderim hatası' },
 ];
+/** The usta application on the same page (web/go/usta-basvuru.html), counted apart since 2026-12-30. */
+exports.USTA_STEPS = exports.SATICI_STEPS.map((s) => (s.step === 'acildi' ? { ...s, label: 'Usta başvuru sayfası açıldı' } : s));
 const FUNNELS = {
     satici: new Set(exports.SATICI_STEPS.map((s) => s.step)),
+    usta: new Set(exports.USTA_STEPS.map((s) => s.step)),
     halletsin: new Set(exports.HALLETSIN_STEPS.map((s) => s.step)),
     urunler: new Set(exports.URUNLER_STEPS.map((s) => s.step)),
     urun: new Set(exports.URUN_STEPS.map((s) => s.step)),

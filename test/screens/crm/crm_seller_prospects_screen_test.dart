@@ -81,7 +81,7 @@ Map<String, dynamic> _queue() => {
         'humanCalls': 1,
       },
     ),
-    _row('cold1', 'cold'),
+    _row('cold1', 'cold', extra: {'province': 'İstanbul', 'district': 'Kadıköy'}),
   ],
   'totals': {'hot': 1, 'recall': 1, 'warm': 0, 'cold': 57},
   'upcomingRecalls': 3,
@@ -218,6 +218,14 @@ void main() {
     await tester.tap(find.byKey(const Key('seller_bucket_cold')));
     await tester.pumpAndSettle();
     expect(find.textContaining('İlk 1 firma gösteriliyor (toplam 57)'), findsOneWidget);
+  });
+
+  testWidgets('a firm shows its province next to the district', (tester) async {
+    await pump(tester, load: () async => _queue());
+    expect(find.text('Bornova'), findsOneWidget);
+    await tester.tap(find.text('Soğuk (57)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kadıköy, İstanbul'), findsOneWidget);
   });
 
   testWidgets('"link" records the outcome with the note and says what happened to the SMS', (tester) async {

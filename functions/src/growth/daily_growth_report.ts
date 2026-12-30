@@ -35,7 +35,7 @@ import {
   type MetaAdsSnapshot,
   type MetaCampaignAudit,
 } from './growth_dashboard';
-import { HALLETSIN_STEPS, LANDING_FUNNEL_COLLECTION, SATICI_STEPS, URUN_STEPS, URUNLER_STEPS, istanbulDay } from './landing_funnel_steps';
+import { HALLETSIN_STEPS, LANDING_FUNNEL_COLLECTION, SATICI_STEPS, URUN_STEPS, URUNLER_STEPS, USTA_STEPS, istanbulDay } from './landing_funnel_steps';
 import { formatSellerApplicationFunnel, readSellerApplicationFunnel } from './seller_application_funnel';
 
 const db = () => adminFirestore();
@@ -55,6 +55,7 @@ export type LandingFunnelDay = Record<string, Record<string, number>> | null;
 
 const LANDING_PAGES = {
   satici: { title: 'SATICI BAŞVURUSU (ürün + montaj)', steps: SATICI_STEPS },
+  usta: { title: 'USTA BAŞVURUSU (/go/usta-basvuru)', steps: USTA_STEPS },
   halletsin: { title: 'MÜŞTERİ REKLAM SAYFASI (/go/halletsin)', steps: HALLETSIN_STEPS },
   urunler: { title: 'ÜRÜN LİSTESİ (/go/urunler)', steps: URUNLER_STEPS },
   urun: { title: 'ÜRÜN SAYFASI (/go/urun)', steps: URUN_STEPS },
@@ -106,6 +107,7 @@ export function formatDailyGrowthReport(
     urunler?: LandingFunnelDay;
     urun?: LandingFunnelDay;
     satici?: LandingFunnelDay;
+    usta?: LandingFunnelDay;
     commerce?: string;
   } | null = null,
 ): { subject: string; body: string } {
@@ -176,7 +178,7 @@ export function formatDailyGrowthReport(
     if (landing.commerce) lines.push(landing.commerce, '');
     lines.push(...formatLandingFunnel(landing.day, landing.dayLabel));
     lines.push('');
-    for (const name of ['urunler', 'urun', 'satici'] as const) {
+    for (const name of ['urunler', 'urun', 'satici', 'usta'] as const) {
       const day = landing[name];
       if (day === undefined) continue;
       lines.push(...formatLandingFunnel(day, landing.dayLabel, LANDING_PAGES[name]));
@@ -198,15 +200,15 @@ export function formatDailyGrowthReport(
 
 async function readLandingFunnelDay(
   dayId: string,
-): Promise<{ day: LandingFunnelDay; urunler: LandingFunnelDay; urun: LandingFunnelDay; satici: LandingFunnelDay }> {
+): Promise<{ day: LandingFunnelDay; urunler: LandingFunnelDay; urun: LandingFunnelDay; satici: LandingFunnelDay; usta: LandingFunnelDay }> {
   try {
     const data = (await db().collection(LANDING_FUNNEL_COLLECTION).doc(dayId).get()).data() ?? {};
     const page = (name: string) =>
       data[name] && typeof data[name] === 'object' ? (data[name] as Record<string, Record<string, number>>) : {};
-    return { day: page('halletsin'), urunler: page('urunler'), urun: page('urun'), satici: page('satici') };
+    return { day: page('halletsin'), urunler: page('urunler'), urun: page('urun'), satici: page('satici'), usta: page('usta') };
   } catch (error) {
     console.log('LANDING_FUNNEL_READ_FAILED', { error: error instanceof Error ? error.message : String(error) });
-    return { day: null, urunler: null, urun: null, satici: null };
+    return { day: null, urunler: null, urun: null, satici: null, usta: null };
   }
 }
 

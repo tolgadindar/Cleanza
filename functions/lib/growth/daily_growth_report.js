@@ -44,6 +44,7 @@ async function resolveRecipientEmail() {
 }
 const LANDING_PAGES = {
     satici: { title: 'SATICI BAŞVURUSU (ürün + montaj)', steps: landing_funnel_steps_1.SATICI_STEPS },
+    usta: { title: 'USTA BAŞVURUSU (/go/usta-basvuru)', steps: landing_funnel_steps_1.USTA_STEPS },
     halletsin: { title: 'MÜŞTERİ REKLAM SAYFASI (/go/halletsin)', steps: landing_funnel_steps_1.HALLETSIN_STEPS },
     urunler: { title: 'ÜRÜN LİSTESİ (/go/urunler)', steps: landing_funnel_steps_1.URUNLER_STEPS },
     urun: { title: 'ÜRÜN SAYFASI (/go/urun)', steps: landing_funnel_steps_1.URUN_STEPS },
@@ -148,7 +149,7 @@ function formatDailyGrowthReport(dateLabel, ga4, meta, campaignAudit, landing = 
             lines.push(landing.commerce, '');
         lines.push(...formatLandingFunnel(landing.day, landing.dayLabel));
         lines.push('');
-        for (const name of ['urunler', 'urun', 'satici']) {
+        for (const name of ['urunler', 'urun', 'satici', 'usta']) {
             const day = landing[name];
             if (day === undefined)
                 continue;
@@ -169,11 +170,11 @@ async function readLandingFunnelDay(dayId) {
     try {
         const data = (await db().collection(landing_funnel_steps_1.LANDING_FUNNEL_COLLECTION).doc(dayId).get()).data() ?? {};
         const page = (name) => data[name] && typeof data[name] === 'object' ? data[name] : {};
-        return { day: page('halletsin'), urunler: page('urunler'), urun: page('urun'), satici: page('satici') };
+        return { day: page('halletsin'), urunler: page('urunler'), urun: page('urun'), satici: page('satici'), usta: page('usta') };
     }
     catch (error) {
         console.log('LANDING_FUNNEL_READ_FAILED', { error: error instanceof Error ? error.message : String(error) });
-        return { day: null, urunler: null, urun: null, satici: null };
+        return { day: null, urunler: null, urun: null, satici: null, usta: null };
     }
 }
 async function commerceDay(day) {

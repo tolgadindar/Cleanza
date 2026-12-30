@@ -180,6 +180,7 @@ function rowOf(id: string, p: Json, bucket: QueueBucket) {
     name: text(p.name),
     category: text(p.category),
     categoryLabel: SELLER_PROSPECT_CATEGORIES[text(p.category)] ?? text(p.category),
+    province: text(p.province),
     district: text(p.district),
     usedGoods: p.usedGoods === true,
     phone: text(p.phone),
