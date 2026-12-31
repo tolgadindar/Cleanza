@@ -945,13 +945,52 @@ service cloud.firestore {
     }
 
     // --- JOBS ---
+    function mayReadJobAsOrganisation(job) {
+      return !('organizationId' in job)
+        || job.organizationId == null
+        || job.organizationId == ''
+        || canReadCorporateJob(job);
+    }
+
+    // Same list as FirestoreService.providerOpenFirestoreStatuses.
+    function isJobStillOpen(job) {
+      return job.status in [
+        'open', 'pending', 'waiting_offers', 'offer_received', 'offer_pending',
+        'offer_submitted', 'pending_offers', 'published', 'ready_for_offers',
+        'offer_waiting', 'kesif_bekliyor', 'discovery_required',
+        'discovery_offer_pending', 'discovery_request_open'
+      ];
+    }
+
+    function isPersonOfJob(job) {
+      return job.customerId == request.auth.uid
+        || job.providerId == request.auth.uid
+        || job.acceptedProviderId == request.auth.uid
+        || job.acceptedDiscoveryProviderId == request.auth.uid
+        || job.assignedDiscoveryOperatorId == request.auth.uid
+        || job.discoveryOperatorId == request.auth.uid
+        || job.assignedTeamMemberId == request.auth.uid
+        || job.userId == request.auth.uid
+        || request.auth.uid in job.addressViewerUids
+        || isActiveStaff()
+        || isAdmin()
+        || jobDoc(job.parentDiscoveryJobId).customerId == request.auth.uid
+        || canReadOrgById(job.organizationId);
+    }
+
     match /jobs/{jobId} {
-      allow read: if isSignedIn() && (
-        !('organizationId' in resource.data)
-        || resource.data.organizationId == null
-        || resource.data.organizationId == ''
-        || canReadCorporateJob(resource.data)
-      );
+      // Once an usta is accepted the job carries their price (agreedPrice), so
+      // from then on only the people of the job read it (owner decision
+      // 30 Dec 2026). List queries: an usta filters on an open status
+      // (FirestoreService.providerOpenFirestoreStatuses) or on their own uid.
+      allow get: if isSignedIn()
+        && mayReadJobAsOrganisation(resource.data)
+        && (resource.data.get('agreedPrice', null) == null
+          || isJobStillOpen(resource.data)
+          || isPersonOfJob(resource.data));
+      allow list: if isSignedIn()
+        && mayReadJobAsOrganisation(resource.data)
+        && (isJobStillOpen(resource.data) || isPersonOfJob(resource.data));
       // Ürün + montaj siparişi (jobKind 'product_install') yalnız sunucu
       // callable'larıyla oluşur ve ilerler (createProductOrder, ödeme
       // callback'i, respondProductOrder, markProductInstalled, iptal). İstemci
@@ -1071,7 +1110,20 @@ service cloud.firestore {
 
     // --- OFFERS ---
     match /offers/{offerId} {
-      allow read: if isSignedIn();
+      // An usta reads only their own offers, never what another usta asks
+      // (owner decision 30 Dec 2026). List queries: an usta filters on
+      // providerId, a customer or organisation on jobId.
+      allow read: if isSignedIn() && (
+        resource.data.providerId == request.auth.uid
+        || isActiveStaff()
+        || isAdmin()
+        || isJobCustomer(jobDoc(resource.data.jobId))
+        || (
+          jobDoc(resource.data.jobId).get('organizationId', null) is string
+          && jobDoc(resource.data.jobId).organizationId != ''
+          && canReadOrgById(jobDoc(resource.data.jobId).organizationId)
+        )
+      );
       // Create is server-only (submitProviderOffer callable, Admin SDK —
       // bypasses these rules). The client has no direct-create call site
       // (verified: only .get()/.update() in firestore_service.dart). A
