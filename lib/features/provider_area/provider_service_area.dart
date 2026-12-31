@@ -139,16 +139,12 @@ class ServiceAreaPicker extends StatelessWidget {
     super.key,
     required this.city,
     required this.districts,
-    required this.savedCity,
     required this.onChanged,
   });
 
   final String? city;
   final Set<String> districts;
 
-  /// The province on the account: stays in the list even when it is not one
-  /// ustas can sign up in.
-  final String? savedCity;
   final void Function(String city, Set<String> districts) onChanged;
 
   @override
@@ -162,7 +158,7 @@ class ServiceAreaPicker extends StatelessWidget {
           value: city,
           normalizeAsCity: true,
           decoration: const InputDecoration(labelText: 'Hizmet ili'),
-          items: TurkishCities.providerCityChoices(savedCity),
+          items: TurkishCities.providerCities,
           onChanged: (value) {
             if (value == null || value == city) return;
             // Districts belong to the old province.

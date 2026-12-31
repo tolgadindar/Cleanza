@@ -189,3 +189,23 @@ const matches = (city) => providerMayWorkAt({ uid: 'usta1', ...user() }, { city,
     await save('Ankara', ['Mamak']);
     strict_1.default.deepEqual([alerts, (await team({ action: 'list' })).requests], [[], []]);
 });
+(0, node_test_1.test)('all 81 provinces, 973 districts; older names are read as today\'s', () => {
+    const { TR_PROVINCES_DISTRICTS, RENAMED_DISTRICTS, canonicalDistrict } = require('../admin/tr_provinces');
+    const provinces = Object.entries(TR_PROVINCES_DISTRICTS);
+    strict_1.default.equal(provinces.length, 81);
+    strict_1.default.equal(provinces.flatMap(([, districts]) => districts).length, 973);
+    for (const [city, districts] of provinces) {
+        for (const district of districts)
+            strict_1.default.equal(canonicalDistrict(city, district), district);
+    }
+    for (const [city, names] of Object.entries(RENAMED_DISTRICTS)) {
+        for (const [old, today] of Object.entries(names)) {
+            strict_1.default.ok(TR_PROVINCES_DISTRICTS[city].includes(today));
+            strict_1.default.equal(canonicalDistrict(city, old), today);
+        }
+    }
+    strict_1.default.equal(canonicalDistrict('Kastamonu', 'Kastamonu'), 'Merkez');
+    strict_1.default.equal(canonicalDistrict('Şanlıurfa', 'Akcakale'), 'Akçakale');
+    strict_1.default.equal(canonicalDistrict('Van', 'Van'), null);
+    strict_1.default.equal(canonicalDistrict('İzmir', 'Merkez'), null);
+});

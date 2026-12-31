@@ -250,7 +250,6 @@ class _ProviderWorkAreasScreenState
                 ServiceAreaPicker(
                   city: serviceCity,
                   districts: _selectedDistricts,
-                  savedCity: user.serviceCity,
                   onChanged: (city, districts) => setState(() {
                     _serviceCity = city;
                     _selectedDistricts = districts;

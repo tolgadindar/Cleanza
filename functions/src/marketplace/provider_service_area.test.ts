@@ -204,3 +204,23 @@ test('requests of test accounts alert nobody and stay off the list', async () =>
   await save('Ankara', ['Mamak']);
   assert.deepEqual([alerts, ((await team({ action: 'list' })) as { requests: Doc[] }).requests], [[], []]);
 });
+
+test('all 81 provinces, 973 districts; older names are read as today\'s', () => {
+  const { TR_PROVINCES_DISTRICTS, RENAMED_DISTRICTS, canonicalDistrict } = require('../admin/tr_provinces');
+  const provinces = Object.entries(TR_PROVINCES_DISTRICTS as Record<string, string[]>);
+  assert.equal(provinces.length, 81);
+  assert.equal(provinces.flatMap(([, districts]) => districts).length, 973);
+  for (const [city, districts] of provinces) {
+    for (const district of districts) assert.equal(canonicalDistrict(city, district), district);
+  }
+  for (const [city, names] of Object.entries(RENAMED_DISTRICTS as Record<string, Record<string, string>>)) {
+    for (const [old, today] of Object.entries(names)) {
+      assert.ok(TR_PROVINCES_DISTRICTS[city].includes(today));
+      assert.equal(canonicalDistrict(city, old), today);
+    }
+  }
+  assert.equal(canonicalDistrict('Kastamonu', 'Kastamonu'), 'Merkez');
+  assert.equal(canonicalDistrict('Şanlıurfa', 'Akcakale'), 'Akçakale');
+  assert.equal(canonicalDistrict('Van', 'Van'), null);
+  assert.equal(canonicalDistrict('İzmir', 'Merkez'), null);
+});

@@ -123,3 +123,18 @@ test('travel province: opens one province for 7 days and nothing else', () => {
   // Customers of Ankara do not get a service because an usta is visiting.
   assert.equal(providerCoversLocation(usta(now - day), ankara), false);
 });
+
+test('districts of the same name in two provinces never match each other', () => {
+  const usta = (city: string, district: string) => ({
+    uid: 'p1', serviceCity: city, serviceDistricts: [district], district, serviceAreas: [`${city}/${district}`],
+  });
+  for (const [home, other, district] of [
+    ['Kastamonu', 'Rize', 'Merkez'],
+    ['Artvin', 'İzmir', 'Kemalpaşa'],
+    ['Zonguldak', 'Konya', 'Ereğli'],
+    ['Van', 'Balıkesir', 'Edremit'],
+  ]) {
+    assert.equal(providerCoversLocation(usta(home, district), { city: home, district }), true);
+    assert.equal(providerCoversLocation(usta(home, district), { city: other, district }), false);
+  }
+});

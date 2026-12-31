@@ -260,7 +260,6 @@ class _AreaDialogState extends State<_AreaDialog> {
                 ServiceAreaPicker(
                   city: _city,
                   districts: _districts,
-                  savedCity: widget.city,
                   onChanged: (city, districts) => setState(() {
                     _city = city;
                     _districts = districts;

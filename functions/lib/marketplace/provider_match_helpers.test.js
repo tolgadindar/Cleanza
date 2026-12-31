@@ -110,3 +110,17 @@ const provider_match_helpers_1 = require("./provider_match_helpers");
     // Customers of Ankara do not get a service because an usta is visiting.
     strict_1.default.equal((0, provider_match_helpers_1.providerCoversLocation)(usta(now - day), ankara), false);
 });
+(0, node_test_1.default)('districts of the same name in two provinces never match each other', () => {
+    const usta = (city, district) => ({
+        uid: 'p1', serviceCity: city, serviceDistricts: [district], district, serviceAreas: [`${city}/${district}`],
+    });
+    for (const [home, other, district] of [
+        ['Kastamonu', 'Rize', 'Merkez'],
+        ['Artvin', 'İzmir', 'Kemalpaşa'],
+        ['Zonguldak', 'Konya', 'Ereğli'],
+        ['Van', 'Balıkesir', 'Edremit'],
+    ]) {
+        strict_1.default.equal((0, provider_match_helpers_1.providerCoversLocation)(usta(home, district), { city: home, district }), true);
+        strict_1.default.equal((0, provider_match_helpers_1.providerCoversLocation)(usta(home, district), { city: other, district }), false);
+    }
+});

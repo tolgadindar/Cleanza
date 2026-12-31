@@ -142,6 +142,35 @@ void main() {
     expect(find.text('Ankara'), findsOneWidget);
   });
 
+  testWidgets('an usta from the far end of the province list can finish step 1', (
+    tester,
+  ) async {
+    await _pump(tester, _user(category: 'Elektrik', city: null));
+    final field = find.ancestor(
+      of: find.text('Hizmet ili *'),
+      matching: find.byType(DropdownButtonFormField<String>),
+    );
+    await tester.ensureVisible(field.last);
+    await tester.pumpAndSettle();
+    await tester.tap(field.last);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Zonguldak'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Zonguldak').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('il il açıyoruz'), findsOneWidget);
+    await tester.ensureVisible(find.text('Merkez'));
+    await _tap(tester, 'Merkez');
+    expect(find.text('1/5 ilçe seçildi'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'Çarşı');
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Devam Et');
+    expect(find.text('Adım 2/2'), findsOneWidget);
+  });
+
   testWidgets('submit marks the unchecked confirmation', (tester) async {
     await _pump(
       tester,
