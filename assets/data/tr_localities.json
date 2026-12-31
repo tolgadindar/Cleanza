@@ -108,7 +108,7 @@
       "Çalılık",
       "Şerefiye"
     ],
-    "Düzce": [
+    "Merkez": [
       "Akbıyıklar",
       "Akpınar",
       "Aktarla",
@@ -573,7 +573,7 @@
       "Şehitorhangök",
       "Şehitvedatkocadallı"
     ],
-    "Osmaniye": [
+    "Merkez": [
       "Adnanmenderes",
       "Ahmetyesevi",
       "Akyarköy",
@@ -714,7 +714,7 @@
       "Çangallı",
       "Çıldıroba"
     ],
-    "Kilis": [
+    "Merkez": [
       "Abdioymağı",
       "Acar",
       "Akpınar",
@@ -1038,7 +1038,7 @@
       "Çömlekçiler",
       "Şevkiler"
     ],
-    "Karabük": [
+    "Merkez": [
       "100yıl",
       "75 Yıl",
       "Acıöz",
@@ -1347,7 +1347,7 @@
       "Yenimahalle",
       "Üvezpınar"
     ],
-    "Yalova": [
+    "Merkez": [
       "Bahçelievler",
       "Bağlarbaşı",
       "Elmalık",
@@ -1400,7 +1400,7 @@
       "Yukarıçamurlu",
       "Yukarıçiftlik"
     ],
-    "Iğdır": [
+    "Merkez": [
       "14kasım",
       "7kasım",
       "Akyumak",
@@ -1579,7 +1579,7 @@
     ]
   },
   "Ardahan": {
-    "Ardahan": [
+    "Merkez": [
       "Alagöz",
       "Altaş",
       "Atatürk",
@@ -1813,7 +1813,7 @@
       "Şenyurt",
       "Şükürler"
     ],
-    "Bartın": [
+    "Merkez": [
       "Ahmetpaşa",
       "Akağaç",
       "Akbaba",
@@ -2252,7 +2252,7 @@
       "Üçağaç",
       "Şehitharunbey"
     ],
-    "Şırnak": [
+    "Merkez": [
       "Araköy",
       "Atatürk",
       "Aydınlar",
@@ -2294,7 +2294,7 @@
     ]
   },
   "Batman": {
-    "Batman": [
+    "Merkez": [
       "19mayıs",
       "Akyürek",
       "Akça",
@@ -2609,7 +2609,7 @@
     ]
   },
   "Kırıkkale": {
-    "Bahşili": [
+    "Bahşılı": [
       "Atadönmez",
       "Bahçeli",
       "Bahçelievler",
@@ -2805,7 +2805,7 @@
       "Üçevler",
       "Üçkuyu"
     ],
-    "Kırıkkale": [
+    "Merkez": [
       "Ahili",
       "Akşemsettin",
       "Altınova",
@@ -2995,7 +2995,7 @@
       "Çavuşköy",
       "Çınarlısu"
     ],
-    "Karaman": [
+    "Merkez": [
       "Abbas",
       "Adaköy",
       "Ahiosman",
@@ -3216,7 +3216,7 @@
       "Çiğdemlik",
       "Şalcılar"
     ],
-    "Bayburt": [
+    "Merkez": [
       "Adabaşı",
       "Aksaçlı",
       "Akçakuzu",
@@ -3407,7 +3407,7 @@
       "Çatalçeşme",
       "Şehitrasimbozkurt"
     ],
-    "Aksaray": [
+    "Merkez": [
       "Acıpınar",
       "Akhisar",
       "Akseki",
@@ -3952,7 +3952,7 @@
       "Örmeci",
       "Üçburgu"
     ],
-    "Karadenizereğli": [
+    "Ereğli": [
       "Akarca",
       "Akkaya",
       "Akköy",
@@ -4075,7 +4075,7 @@
       "Işıklı",
       "Şamlar"
     ],
-    "Zonguldak": [
+    "Merkez": [
       "19mayıs",
       "202 Evler ?????????",
       "Ahlatlı",
@@ -4779,7 +4779,7 @@
       "Çayköy",
       "Şentepe"
     ],
-    "Yozgat": [
+    "Merkez": [
       "Akyamaç",
       "Ağahefendi",
       "Aşağı Nohutlu",
@@ -5635,7 +5635,7 @@
       "Çırpıcılar",
       "Üyükbaşı"
     ],
-    "Uşak": [
+    "Merkez": [
       "Altıntaş",
       "Atatürk",
       "Aybey",
@@ -7355,7 +7355,7 @@
       "Üçdam",
       "Şampaşakaraderbant"
     ],
-    "Tunceli": [
+    "Merkez": [
       "Aktuluk",
       "Alacık",
       "Alibaba",
@@ -8008,7 +8008,7 @@
       "Çamlı",
       "Çayıriçi"
     ],
-    "Trabzon": [
+    "Ortahisar": [
       "1.Beşirli",
       "1.Bostancı",
       "1.Erdoğdu",
@@ -8606,7 +8606,7 @@
       "Çime",
       "Ilıcak"
     ],
-    "Tokat": [
+    "Merkez": [
       "Acıpınar",
       "Ahmetalan",
       "Akdeğirmen",
@@ -9244,7 +9244,7 @@
       "Çınarlı",
       "Şenköy"
     ],
-    "Tekirdağ": [
+    "Süleymanpaşa": [
       "100.Yıl",
       "Ahmedikli",
       "Altınova",
@@ -10046,7 +10046,7 @@
       "Çukuroba",
       "Şeyhler"
     ],
-    "Sivas": [
+    "Merkez": [
       "Abdulvahabigazi",
       "Acıdere",
       "Acıpınar",
@@ -11161,7 +11161,7 @@
       "Çampaşalı",
       "Çorman"
     ],
-    "Sinop": [
+    "Merkez": [
       "Abalı",
       "Ada",
       "Bektaşağa",
@@ -11230,7 +11230,7 @@
     ]
   },
   "Siirt": {
-    "Aydınlar": [
+    "Tillo": [
       "Akyayla",
       "Dereyamaç",
       "Fakirullah",
@@ -11448,7 +11448,7 @@
       "Üçoyuk",
       "Şakiran"
     ],
-    "Siirt": [
+    "Merkez": [
       "Afetevleri",
       "Akdoğmuş",
       "Aktaş",
@@ -12366,7 +12366,7 @@
       "Şehreküstü",
       "Şeyhli"
     ],
-    "Ondokuzmayıs": [
+    "19 Mayıs": [
       "Aydınpınar",
       "Bahçelievler",
       "Ballıca",
@@ -13852,7 +13852,7 @@
       "Şendere",
       "Şentepe"
     ],
-    "Rize": [
+    "Merkez": [
       "Adliye",
       "Alipaşa",
       "Ambarlık",
@@ -14441,7 +14441,7 @@
       "Çukuralan",
       "Ilışar"
     ],
-    "Ordu": [
+    "Altınordu": [
       "Akkese",
       "Aktam",
       "Akyazı",
@@ -14794,7 +14794,7 @@
       "Çınarlı",
       "Şeyhler"
     ],
-    "Niğde": [
+    "Merkez": [
       "Ahipaşa",
       "Alaaddin",
       "Ağcaşar",
@@ -15093,7 +15093,7 @@
       "Çağsak",
       "Özce"
     ],
-    "Nevşehir": [
+    "Merkez": [
       "2000evler",
       "20temmuz",
       "350evler",
@@ -15354,7 +15354,7 @@
       "Çayırdere",
       "Şekerbulak"
     ],
-    "Muş": [
+    "Merkez": [
       "Akkonak",
       "Akpınar",
       "Alagün",
@@ -15928,7 +15928,7 @@
       "Şenköy",
       "Şevketiye"
     ],
-    "Muğla": [
+    "Menteşe": [
       "Akkaya",
       "Akyer",
       "Akçaova",
@@ -16406,7 +16406,7 @@
       "Işıklar",
       "Işıkören"
     ],
-    "Mardin": [
+    "Artuklu": [
       "13mart",
       "Acar",
       "Ahmetli",
@@ -16952,7 +16952,7 @@
       "Çiğşar",
       "Çuhadarlı"
     ],
-    "Çağlıyancerit": [
+    "Çağlayancerit": [
       "Akdere",
       "Aksu",
       "Bayırlı",
@@ -18662,7 +18662,7 @@
       "Ilıcak",
       "Şehler"
     ],
-    "Arapkir": [
+    "Arapgir": [
       "Aktaş",
       "Aşağıulupınar",
       "Aşağıyenice",
@@ -19639,7 +19639,7 @@
       "Şehitler",
       "Şeyhçakır"
     ],
-    "Kütahya": [
+    "Merkez": [
       "100.Yıl",
       "30 Ağustos",
       "75.Yıl",
@@ -22059,7 +22059,7 @@
       "Çiftlikli",
       "Ömerkahya"
     ],
-    "Kırşehir": [
+    "Merkez": [
       "Ahievran",
       "Akçaağıl",
       "Aşıkpaşa",
@@ -22248,7 +22248,7 @@
       "Yeşilce",
       "Yiğitbaşı"
     ],
-    "Kırklareli": [
+    "Merkez": [
       "Ahmetçe",
       "Akalar",
       "Armağan",
@@ -23916,7 +23916,7 @@
       "Şamaoğlu",
       "Şeyhömer"
     ],
-    "Kastamonu": [
+    "Merkez": [
       "Ahlatçık",
       "Ahmetbey",
       "Akdoğan",
@@ -24581,7 +24581,7 @@
       "Şabanköy",
       "Şahindere"
     ],
-    "Kars": [
+    "Merkez": [
       "30ekim",
       "Akbaba",
       "Akdere",
@@ -27024,7 +27024,7 @@
       "Pazar",
       "Senirce"
     ],
-    "Isparta": [
+    "Merkez": [
       "Aliköy",
       "Anadolu",
       "Ayazmana",
@@ -27867,7 +27867,7 @@
       "Yeşilçeşme",
       "Üzümlü"
     ],
-    "Hakkari": [
+    "Merkez": [
       "Akbulut",
       "Akkaya",
       "Akkuş",
@@ -28020,7 +28020,7 @@
     ]
   },
   "Gümüşhane": {
-    "Gümüşhane": [
+    "Merkez": [
       "Akgedik",
       "Akhisar",
       "Akpınar",
@@ -28696,7 +28696,7 @@
       "Yarımca",
       "Çorapçılar"
     ],
-    "Giresun": [
+    "Merkez": [
       "Akköy",
       "Aksu",
       "Akçalı",
@@ -31592,7 +31592,7 @@
       "Çilhoroz",
       "Çilligöl"
     ],
-    "Erzincan": [
+    "Merkez": [
       "100 Sk",
       "Akşemsettin",
       "Arslanlı",
@@ -31676,7 +31676,7 @@
       "Çubuklu",
       "Işıkpınar"
     ],
-    "Ilıç": [
+    "İliç": [
       "Abdullahpaşa",
       "Akdoğu",
       "Akçayazı",
@@ -32119,7 +32119,7 @@
       "Şahindere",
       "Şefkat"
     ],
-    "Elazığ": [
+    "Merkez": [
       "Abdullahpaşa",
       "Acıpayam",
       "Akmezrasahilönü",
@@ -32649,7 +32649,7 @@
     ]
   },
   "Edirne": {
-    "Edirne": [
+    "Merkez": [
       "1.Murat",
       "Abdurrahman",
       "Ahiköy",
@@ -34621,7 +34621,7 @@
       "Çarşı",
       "Örenkaya"
     ],
-    "Çorum": [
+    "Merkez": [
       "Abdalata",
       "Acıpınar",
       "Ahiilyas",
@@ -35393,7 +35393,7 @@
       "Çayırcık",
       "Üçgazi"
     ],
-    "Çankırı": [
+    "Merkez": [
       "Abdulhalikrenda",
       "Ahlatköy",
       "Aksu",
@@ -36097,7 +36097,7 @@
       "Çekiçler",
       "Çomaklı"
     ],
-    "Çanakkale": [
+    "Merkez": [
       "Akçapınar",
       "Akçeşme",
       "Aşağıokçular",
@@ -37526,7 +37526,7 @@
       "Çukur",
       "Üzümlübel"
     ],
-    "Burdur": [
+    "Merkez": [
       "Aksu",
       "Akyaka",
       "Akyayla",
@@ -37791,7 +37791,7 @@
     ]
   },
   "Bolu": {
-    "Bolu": [
+    "Merkez": [
       "Afşar",
       "Ahmetler",
       "Akpınar",
@@ -38426,7 +38426,7 @@
       "Çatalağzı",
       "Çukurtarla"
     ],
-    "Bitlis": [
+    "Merkez": [
       "Akçalı",
       "Arıdağ",
       "Atatürk",
@@ -38667,7 +38667,7 @@
       "Çatmaoluk",
       "Çevreli"
     ],
-    "Bingöl": [
+    "Merkez": [
       "Akbudak",
       "Akdurmuş",
       "Alibir",
@@ -38928,7 +38928,7 @@
     ]
   },
   "Bilecik": {
-    "Bilecik": [
+    "Merkez": [
       "Abbaslık",
       "Bahçelievler",
       "Beyce",
@@ -40355,7 +40355,7 @@
     ]
   },
   "Aydın": {
-    "Aydın": [
+    "Efeler": [
       "Adnanmenderes",
       "Alanlı",
       "Alatepe",
@@ -41187,7 +41187,7 @@
       "Üçırmak",
       "Şenköy"
     ],
-    "Artvin": [
+    "Merkez": [
       "Ahlat",
       "Alabalık",
       "Ağıllar",
@@ -43704,7 +43704,7 @@
     ]
   },
   "Amasya": {
-    "Amasya": [
+    "Merkez": [
       "Abacı",
       "Akbilek",
       "Aksalur",
@@ -44153,7 +44153,7 @@
     ]
   },
   "Ağrı": {
-    "Ağrı": [
+    "Merkez": [
       "Abide",
       "Ahmetbey",
       "Akbulgur",
@@ -44815,7 +44815,7 @@
     ]
   },
   "Afyonkarahisar": {
-    "Afyonkarahisar": [
+    "Merkez": [
       "Afyonkarahisarosb",
       "Aksaraylı",
       "Akçın",
@@ -45490,7 +45490,7 @@
       "Şeyhyahşi",
       "Şirinevler"
     ],
-    "Sincanlı": [
+    "Sinanpaşa": [
       "Akdeğirmen",
       "Akpınar",
       "Akçaşar",
@@ -45625,7 +45625,7 @@
     ]
   },
   "Adıyaman": {
-    "Adıyaman": [
+    "Merkez": [
       "Ahmethoca",
       "Akdere",
       "Akhisar",
@@ -46349,181 +46349,6 @@
       "Çondu",
       "Çürükler",
       "Şahmuratlı"
-    ],
-    "Gazimagosa": [
-      "Acıdere",
-      "Aflak",
-      "Akkuyu",
-      "Avcılar",
-      "Aydınyurdu",
-      "Ayvalı",
-      "Bayramhacılı",
-      "Beyceli",
-      "Boynuyoğun",
-      "Boztepe",
-      "Büyükbaklalı",
-      "Cerenli",
-      "Cihadiye",
-      "Cumhuriyet",
-      "Esentepe",
-      "Eğerciuşağı",
-      "Gökbüvet",
-      "Göztepe",
-      "Gültepe",
-      "Hakkıbeyli",
-      "Hasanbeyli",
-      "Hocalı",
-      "Hürriyet",
-      "İstiklal",
-      "Karayusuflu",
-      "Karaömerli",
-      "Kargakekeç",
-      "Karlık",
-      "Karşıyaka",
-      "Kaşobası",
-      "Kemalpaşa",
-      "Kepeztepe",
-      "Kösefakılı",
-      "Küçükbaklalı",
-      "Kılbaş",
-      "Kılıçlı",
-      "Kızılkaş",
-      "Maltepe",
-      "Mehmetakifersoy",
-      "Menekşe",
-      "Mustafalar",
-      "Orhangazi",
-      "Remzioğuzarık",
-      "Sarıçam",
-      "Sofudede",
-      "Turunçlu",
-      "Yarımca",
-      "Yavuzsultanselim",
-      "Yağızlar",
-      "Yeni",
-      "Yeniyayla",
-      "Yeşiltepe",
-      "Yıldırımbeyazıt",
-      "Çamlıca",
-      "Çarkıpare",
-      "Çaylı",
-      "Çirişgediği",
-      "Çiçekli",
-      "Çınarlı",
-      "Ünlüce",
-      "Şahintepe"
-    ],
-    "Girne": [
-      "19mayıs",
-      "Abdioğlu Büyük Kapılı",
-      "Abdioğlu Cumhuriyet",
-      "Abdioğlu Düzce",
-      "Abdioğlu Esenler",
-      "Abdioğlu Herekli",
-      "Abdioğlu Kütüklü",
-      "Abdioğlu Çotlu",
-      "Akdam",
-      "Akdeniz",
-      "Akpınar",
-      "Akıncılar",
-      "Alihocalı",
-      "Anadolu",
-      "Atakent",
-      "Ağzıbüyük",
-      "Bahçelievler",
-      "Bahçelıevler",
-      "Baklalı",
-      "Başak",
-      "Belören",
-      "Camili",
-      "Cumhuriyet",
-      "Dadaloğlu",
-      "Danişment",
-      "Dedekorkut",
-      "Denizkuyusu",
-      "Dervişler",
-      "Eskimisis",
-      "Gazipaşa",
-      "Geçitli Cumhuriyet",
-      "Güneşli",
-      "Güveloğlu",
-      "Güzelevler",
-      "Haydaroğlu",
-      "Karacaoğlan",
-      "Kayarlı",
-      "Kazımkarabekir",
-      "Kaşlıca",
-      "Kiremithane",
-      "Koza",
-      "Köklüce",
-      "Köprülü",
-      "Kürkcüler Dedepınar",
-      "Kışla",
-      "Levent",
-      "Mutlu",
-      "Pekmezli",
-      "Pttevleri",
-      "Rana Köy",
-      "Sarıçam",
-      "Sazak",
-      "Sağdıçlı",
-      "Selahattineyyubi",
-      "Serinevler",
-      "Seyhan",
-      "Sinanpaşa",
-      "Solaklı",
-      "Solaklı Zağarlı",
-      "Suluca",
-      "Tahsilli",
-      "Taşçı",
-      "Ulubatlıhasan",
-      "Vayvaylı",
-      "Yakapınar",
-      "Yakapınar Osb",
-      "Yamaçlı",
-      "Yavuzlar",
-      "Yenidoğan",
-      "Yeşilbağlar",
-      "Yukarıçiçekli",
-      "Yunusemre",
-      "Yunusoğlu",
-      "Yunusoğlu Cumhuriyet",
-      "Yunusoğlu Hacıali",
-      "Yunusoğlu Kadıköy",
-      "Yunusoğlu Karaahmetli",
-      "Yunusoğlu Irmakbaşı",
-      "Çamlıbel",
-      "Çatalpınar",
-      "Çelemli",
-      "Çorlu",
-      "Özgür",
-      "Şahinağa",
-      "Şehiterkutakbay",
-      "Şıhmurat"
-    ],
-    "Güzelyurt": [
-      "Belediyeevleri",
-      "Beyazevler",
-      "Bozcalar",
-      "Dörtler",
-      "Esentepe",
-      "Fadıl",
-      "Güzelyalı",
-      "Huzurevleri",
-      "Kabasakal",
-      "Karahan",
-      "Karslılar",
-      "Kurttepe",
-      "Küçükçınar",
-      "Mahfesığmaz",
-      "Memişli",
-      "Pirili",
-      "Salbaşesentepe",
-      "Söğütlü",
-      "Toros",
-      "Yurt",
-      "Örcün",
-      "Şambayadı"
     ],
     "İmamoğlu": [
       "Adalet",

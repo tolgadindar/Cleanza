@@ -48,7 +48,7 @@ class DistrictLookupFailure implements Exception {
 /// [position] is handed on, when an usta asks to work in another province.
 ///
 /// Borders: assets/data/tr_district_areas.json, İzmir, İstanbul and Ankara
-/// (`TurkishCities.providerCities`). Data from OpenStreetMap contributors
+/// only; elsewhere the usta picks from the list. Data from OpenStreetMap contributors
 /// (ODbL); the note under the button is the required credit.
 class DistrictFromLocation {
   DistrictFromLocation._();

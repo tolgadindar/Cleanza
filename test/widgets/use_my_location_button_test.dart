@@ -26,9 +26,9 @@ void main() {
     expect(at(0, 0), isNull);
   });
 
-  test('every sign-up district has borders, spelled as in the lists', () {
+  test('İzmir, İstanbul and Ankara have borders for every district, spelled as in the lists', () {
     final areas = data['areas'] as Map<String, dynamic>;
-    expect(areas.keys.toSet(), TurkishCities.providerCities.toSet());
+    expect(areas.keys.toSet(), {'İzmir', 'İstanbul', 'Ankara'});
     for (final city in areas.keys) {
       expect(
         (areas[city] as Map).keys.toSet(),

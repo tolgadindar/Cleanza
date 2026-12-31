@@ -797,14 +797,23 @@ class _ProviderInterviewScreenState
           label: 'Hizmet ili *',
           errorText: _errorFor(0, _Field.city),
         ),
-        items: TurkishCities.providerCityChoices(
-          widget.user.serviceCity ?? widget.user.city,
-        ),
+        items: TurkishCities.providerCities,
         onChanged: (val) {
           if (val == null) return;
           setState(() => _changeCity(val));
         },
       ),
+      if (_serviceCity != null && _serviceCity != TurkishCities.defaultCity) ...[
+        SizedBox(height: 6.h),
+        Text(
+          'Müşteri taleplerini il il açıyoruz. İlinde henüz açılmadıysa kaydın '
+          'hazır bekler.',
+          style: TextStyle(
+            color: colorScheme.onSurface.withOpacity(0.75),
+            fontSize: 13.sp,
+          ),
+        ),
+      ],
       SizedBox(height: 8.h),
       UseMyLocationButton(
         onAccepted: (city, district) {
