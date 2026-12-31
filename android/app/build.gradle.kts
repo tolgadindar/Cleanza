@@ -98,4 +98,7 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Same version as the in_app_update plugin; PlayUpdateProgress reads the
+    // download percentage from it.
+    implementation("com.google.android.play:app-update:2.1.0")
 }

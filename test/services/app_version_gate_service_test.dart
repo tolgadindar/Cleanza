@@ -4,38 +4,46 @@ import 'package:cleanza/services/app_version_gate_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Google Play, scripted: each `state()` call takes the next answer (the last
-/// one repeats); a `Future` answer may hang, an `Exception` answer is thrown.
-/// The flow answer works the same way.
+/// Google Play, scripted: a `Future` answer may hang, an `Exception` answer is
+/// thrown. The flow answer works the same way.
 class FakePlay implements PlayUpdateClient {
-  FakePlay({required List<Object> states, Object? flow})
-    : _states = List.of(states),
-      _flow = flow ?? PlayUpdateFlowResult.cancelled;
+  FakePlay({required this.answer, this.flow = PlayUpdateFlowResult.cancelled});
 
-  final List<Object> _states;
-  final Object _flow;
-  int stateCalls = 0;
-  int flowRuns = 0;
+  final Object answer;
+  final Object flow;
+  int started = 0;
 
   @override
-  Future<PlayUpdateState> state() async {
-    final answer =
-        _states[stateCalls < _states.length ? stateCalls : _states.length - 1];
-    stateCalls++;
-    if (answer is Exception) throw answer;
-    if (answer is Future<PlayUpdateState>) return answer;
-    return answer as PlayUpdateState;
+  Future<PlayUpdateInfo> info() async {
+    final given = answer;
+    if (given is Exception) throw given;
+    if (given is Future<PlayUpdateInfo>) return given;
+    return given as PlayUpdateInfo;
   }
 
   @override
   Future<PlayUpdateFlowResult> runImmediateFlow() async {
-    flowRuns++;
-    final flow = _flow;
-    if (flow is Exception) throw flow;
-    if (flow is Future<PlayUpdateFlowResult>) return flow;
-    return flow as PlayUpdateFlowResult;
+    started++;
+    final given = flow;
+    if (given is Exception) throw given;
+    if (given is Future<PlayUpdateFlowResult>) return given;
+    return given as PlayUpdateFlowResult;
   }
+
+  @override
+  Future<PlayUpdateFlowResult> download() async {
+    started++;
+    return PlayUpdateFlowResult.accepted;
+  }
+
+  @override
+  Future<void> install() async => started++;
+
+  @override
+  Stream<PlayUpdateProgress> progress() => const Stream.empty();
 }
+
+const _available = PlayUpdateInfo(PlayUpdateState.available, buildNumber: 62);
 
 const _open = AppVersionGateResult(status: AppVersionGateStatus.upToDate);
 final _never = Completer<PlayUpdateFlowResult>();
@@ -53,80 +61,74 @@ Future<AppVersionGateResult> _decide(
 
 void main() {
   group('Açılış kararı: Google Play', () {
-    test(
-      'güncelleme yoksa uygulama açılır, Play ekranı hiç başlamaz',
-      () async {
-        final play = FakePlay(states: [PlayUpdateState.none]);
-        final result = await _decide(play);
-        expect(result.status, AppVersionGateStatus.upToDate);
-        expect(play.flowRuns, 0);
-      },
-    );
+    test('güncelleme yoksa uygulama açılır', () async {
+      final result = await _decide(FakePlay(answer: PlayUpdateInfo.none));
+      expect(result.status, AppVersionGateStatus.upToDate);
+    });
 
-    test(
-      'güncelleme var, kullanıcı Play ekranını kapattı: uygulama açılmaz',
-      () async {
-        final play = FakePlay(
-          states: [PlayUpdateState.available],
-          flow: PlayUpdateFlowResult.cancelled,
-        );
+    test('güncelleme bekliyor ya da yarıda kalmış: uygulama açılmaz, indirme '
+        'kullanıcı dokunmadan başlamaz', () async {
+      for (final state in [
+        PlayUpdateState.available,
+        PlayUpdateState.inProgress,
+      ]) {
+        final play = FakePlay(answer: PlayUpdateInfo(state));
         final result = await _decide(play);
-        expect(play.flowRuns, 1);
         expect(result.status, AppVersionGateStatus.forceUpdate);
         expect(result.message, kDefaultForceUpdateMessage);
         expect(result.playStoreUrl, kDefaultPlayStoreUrl);
-      },
-    );
+        expect(play.started, 0);
+      }
+    });
+  });
 
-    test(
-      'indirme başarısız oldu ya da akış hata verdi: uygulama açılmaz',
-      () async {
-        for (final flow in <Object>[
-          PlayUpdateFlowResult.failed,
-          Exception('IN_APP_UPDATE_FAILED'),
-        ]) {
-          final play = FakePlay(
-            states: [PlayUpdateState.available],
-            flow: flow,
-          );
-          final result = await _decide(play);
-          expect(result.status, AppVersionGateStatus.forceUpdate);
-        }
-      },
-    );
+  group('Sürüm adı ve notları', () {
+    AppVersionGateResult gate(Object build) =>
+        AppVersionGateService.manualGateFrom({
+          'releaseBuildNumber': build,
+          'releaseVersionName': ' 1.0.19 ',
+          'releaseNotes': 'Yenilikler',
+        }, 61);
 
-    test('yarıda kalmış güncelleme kaldığı yerden sürer', () async {
-      final play = FakePlay(
-        states: [PlayUpdateState.inProgress],
-        flow: PlayUpdateFlowResult.cancelled,
+    test('Play\'deki derlemeyi anlatıyorsa gösterilir', () async {
+      final result = await _decide(
+        FakePlay(answer: _available),
+        manual: gate('62'),
       );
-      final result = await _decide(play);
-      expect(play.flowRuns, 1);
-      expect(result.status, AppVersionGateStatus.forceUpdate);
+      expect(result.release?.versionName, '1.0.19');
+      expect(result.release?.notes, 'Yenilikler');
     });
 
-    test(
-      'kabul edildi ve Play artık güncelleme göstermiyor: uygulama açılır',
-      () async {
-        final play = FakePlay(
-          states: [PlayUpdateState.available, PlayUpdateState.none],
-          flow: PlayUpdateFlowResult.accepted,
-        );
-        final result = await _decide(play);
-        expect(result.status, AppVersionGateStatus.upToDate);
-        expect(play.stateCalls, 2);
-      },
-    );
+    test('başka bir derlemeyi anlatıyorsa gösterilmez', () async {
+      final result = await _decide(
+        FakePlay(answer: _available),
+        manual: gate(63),
+      );
+      expect(result.status, AppVersionGateStatus.forceUpdate);
+      expect(result.release, isNull);
+    });
 
-    test(
-      'kabul edildi ama güncelleme hâlâ bekliyor: uygulama açılmaz',
-      () async {
-        final play = FakePlay(
-          states: [PlayUpdateState.available],
-          flow: PlayUpdateFlowResult.accepted,
-        );
-        expect((await _decide(play)).status, AppVersionGateStatus.forceUpdate);
-      },
+    test('telefondaki sürümün notları yeni sürüm diye çıkmaz', () {
+      expect(gate(61).release, isNull);
+      expect(gate(61).status, AppVersionGateStatus.upToDate);
+    });
+  });
+
+  test('Google\'ın durum numaraları ve yüzde', () {
+    expect([0, 1, 2, 11, 3, 5, 6].map(InAppUpdatePlayClient.stageOf), [
+      PlayUpdateStage.idle,
+      PlayUpdateStage.waiting,
+      PlayUpdateStage.downloading,
+      PlayUpdateStage.downloaded,
+      PlayUpdateStage.installing,
+      PlayUpdateStage.failed,
+      PlayUpdateStage.failed,
+    ]);
+    const stage = PlayUpdateStage.downloading;
+    expect(const PlayUpdateProgress(stage).fraction, isNull);
+    expect(
+      const PlayUpdateProgress(stage, downloaded: 34, total: 100).fraction,
+      0.34,
     );
   });
 
@@ -134,19 +136,19 @@ void main() {
     test(
       'Play hata verdi (Play\'den kurulmamış, Play hizmeti yok, internet yok)',
       () async {
-        final play = FakePlay(states: [Exception('ERROR_APP_NOT_OWNED')]);
+        final play = FakePlay(answer: Exception('ERROR_APP_NOT_OWNED'));
         final result = await _decide(play);
         expect(result.status, AppVersionGateStatus.upToDate);
-        expect(play.flowRuns, 0);
+        expect(play.started, 0);
       },
     );
 
     test('Play zamanında yanıt vermedi', () async {
-      final never = Completer<PlayUpdateState>();
-      final play = FakePlay(states: [never.future]);
+      final never = Completer<PlayUpdateInfo>();
+      final play = FakePlay(answer: never.future);
       final result = await _decide(play);
       expect(result.status, AppVersionGateStatus.upToDate);
-      expect(play.flowRuns, 0);
+      expect(play.started, 0);
     });
 
     test('Play sorulamıyor (web, debug derleme, Android dışı)', () async {
@@ -156,7 +158,7 @@ void main() {
     test('elle kilit okunamadı, Play de güncelleme göstermiyor', () async {
       final result = await AppVersionGateService.decide(
         manualGate: () async => throw Exception('offline'),
-        play: FakePlay(states: [PlayUpdateState.none]),
+        play: FakePlay(answer: PlayUpdateInfo.none),
       );
       expect(result.status, AppVersionGateStatus.upToDate);
     });
@@ -169,20 +171,18 @@ void main() {
     }, 51);
 
     test('Play bir şey demese de minBuildNumber altı açılmaz', () async {
-      final play = FakePlay(states: [Exception('not from Play')]);
+      final play = FakePlay(answer: Exception('not from Play'));
       final result = await _decide(play, manual: manualForce);
       expect(result.status, AppVersionGateStatus.forceUpdate);
       expect(result.message, 'Özel mesaj');
-      expect(play.flowRuns, 0);
+      expect(play.started, 0);
     });
 
-    test('ikisi de güncelle diyorsa tek akış, tek ekran', () async {
-      final play = FakePlay(
-        states: [PlayUpdateState.available, PlayUpdateState.none],
-        flow: PlayUpdateFlowResult.accepted,
+    test('ikisi de güncelle diyorsa belgedeki mesaj kalır', () async {
+      final result = await _decide(
+        FakePlay(answer: _available),
+        manual: manualForce,
       );
-      final result = await _decide(play, manual: manualForce);
-      expect(play.flowRuns, 1);
       expect(result.status, AppVersionGateStatus.forceUpdate);
       expect(result.message, 'Özel mesaj');
     });
@@ -195,7 +195,7 @@ void main() {
       }, 51);
       expect(manual.status, AppVersionGateStatus.upToDate);
       final result = await _decide(
-        FakePlay(states: [PlayUpdateState.available]),
+        FakePlay(answer: _available),
         manual: manual,
       );
       expect(result.status, AppVersionGateStatus.forceUpdate);
@@ -210,7 +210,7 @@ void main() {
           'latestBuildNumber': '52',
         }, 51);
         final result = await _decide(
-          FakePlay(states: [PlayUpdateState.none]),
+          FakePlay(answer: PlayUpdateInfo.none),
           manual: soft,
         );
         expect(result.status, AppVersionGateStatus.softUpdate);
@@ -285,88 +285,41 @@ void main() {
     );
   });
 
-  group('Güncelleme ekranı düğmesi', () {
-    Future<bool> retry(FakePlay? play) =>
-        AppVersionGateService.retryInAppUpdate(
-          play,
-          timeout: const Duration(milliseconds: 50),
+  group('Play\'in kendi tam ekranı', () {
+    Future<PlayUpdateFlowResult> run(Object flow, {bool inFront = false}) =>
+        AppVersionGateService.runFullScreenUpdate(
+          FakePlay(answer: _available, flow: flow),
+          showGrace: const Duration(milliseconds: 500),
+          appInFront: () => inFront,
         );
 
-    test('önce uygulama içi güncelleme denenir', () async {
-      final play = FakePlay(
-        states: [PlayUpdateState.available],
-        flow: PlayUpdateFlowResult.cancelled,
+    test('sonucu olduğu gibi döner, hata başarısız sayılır', () async {
+      expect(
+        await run(PlayUpdateFlowResult.cancelled),
+        PlayUpdateFlowResult.cancelled,
       );
-      expect(await retry(play), isTrue);
-      expect(play.flowRuns, 1);
+      expect(await run(Exception('boom')), PlayUpdateFlowResult.failed);
     });
 
-    test(
-      'Play güncelleme göstermiyor ya da sorulamıyor: Play sayfası açılır',
-      () async {
-        expect(await retry(FakePlay(states: [PlayUpdateState.none])), isFalse);
-        expect(await retry(FakePlay(states: [Exception('no play')])), isFalse);
-        expect(await retry(null), isFalse);
-      },
-    );
-
-    test('uygulama içi güncelleme başarısız: Play sayfası açılır', () async {
-      for (final flow in <Object>[
+    test('hiç açılmazsa beklemez, öndeyse bekler', () async {
+      expect(
+        await run(_never.future, inFront: true),
         PlayUpdateFlowResult.failed,
-        Exception('boom'),
-      ]) {
-        final play = FakePlay(states: [PlayUpdateState.available], flow: flow);
-        expect(await retry(play), isFalse);
-      }
+      );
+      var done = false;
+      unawaited(run(_never.future).then((_) => done = true));
+      await Future<void>.delayed(const Duration(milliseconds: 1300));
+      expect(done, isFalse);
     });
   });
 
-  group('Play ekranı hiç açılmazsa', () {
-    FakePlay silent() =>
-        FakePlay(states: [PlayUpdateState.available], flow: _never.future);
-
-    test(
-      'uygulama önde kalıyorsa beklemez, güncelleme ekranına düşer',
-      () async {
-        final result = await AppVersionGateService.decide(
-          manualGate: () async => _open,
-          play: silent(),
-          showGrace: const Duration(milliseconds: 500),
-          appInFront: () => true,
-        );
-        expect(result.status, AppVersionGateStatus.forceUpdate);
-
-        final handled = await AppVersionGateService.retryInAppUpdate(
-          silent(),
-          showGrace: const Duration(milliseconds: 500),
-          appInFront: () => true,
-        );
-        expect(handled, isFalse);
-      },
-    );
-
-    test(
-      'Play ekranı öndeyken (uygulama arkada) beklemeye devam eder',
-      () async {
-        var done = false;
-        unawaited(
-          AppVersionGateService.decide(
-            manualGate: () async => _open,
-            play: silent(),
-            showGrace: const Duration(milliseconds: 500),
-            appInFront: () => false,
-          ).then((_) => done = true),
-        );
-        await Future<void>.delayed(const Duration(milliseconds: 1800));
-        expect(done, isFalse);
-      },
-    );
-  });
-
-  test('iPhone: Android derleme numarasına bağlı elle kilit uygulanmaz', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final result = await AppVersionGateService.readManualGate();
-    expect(result.status, AppVersionGateStatus.upToDate);
-  });
+  test(
+    'iPhone: Android derleme numarasına bağlı elle kilit uygulanmaz',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final result = await AppVersionGateService.readManualGate();
+      expect(result.status, AppVersionGateStatus.upToDate);
+    },
+  );
 }
