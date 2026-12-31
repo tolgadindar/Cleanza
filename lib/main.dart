@@ -160,7 +160,7 @@ void main() async {
   await localPrefsInit;
 
   // Android-only hard version gate (owner: AppVersionGateService): when
-  // Google Play has an update that was not installed, or the build is below
+  // Google Play has an update for this phone, or the build is below
   // system_settings/appVersionGate's minBuildNumber, the whole app is
   // replaced by ForceUpdateScreen instead of CleanzaApp — nothing
   // Firebase-auth/routing-related ever builds, so there's nothing to leak
@@ -173,6 +173,7 @@ void main() async {
         message: gate.message!,
         playStoreUrl: gate.playStoreUrl!,
         playClient: AppVersionGateService.playClient,
+        release: gate.release,
       ),
     );
   }
