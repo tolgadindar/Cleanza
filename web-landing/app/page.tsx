@@ -105,9 +105,8 @@ export default async function HomePage() {
             İhtiyacın olan hizmeti bul; teklifleri karşılaştır, işini takip et.
           </h2>
           <p className="max-w-2xl text-base text-white/85 sm:text-lg">
-            Cleanza, bağımsız ustalar ile müşterileri buluşturan bir teknoloji platformudur. İzmir&apos;de
-            hizmet talebi açabilirsin. Usta başvurusunu 81 ilden alıyoruz; bir ilçede onaylı usta
-            olunca o hizmet orada da açılır.
+            Cleanza, bağımsız ustalar ile müşterileri buluşturan bir teknoloji platformudur. İzmir&apos;de ve
+            onaylı usta olan ilçelerde hizmet talebi açabilirsin. Usta başvurusunu 81 ilden alıyoruz.
           </p>
           <div className="flex flex-wrap gap-3">
             <CtaButton href={APP_LINKS.guestJobStart} trackingRole="customer">
