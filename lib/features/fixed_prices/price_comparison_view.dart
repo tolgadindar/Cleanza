@@ -4,7 +4,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/errors/safe_user_error.dart';
 import '../../core/theme/app_theme.dart';
-import '../../screens/pro_profile_screen.dart';
 import '../../widgets/common/use_my_location_button.dart';
 import '../auth/controller/auth_provider.dart';
 import '../products/product_install_areas.dart';
@@ -13,12 +12,13 @@ import '../products/widgets/product_ui.dart';
 import '../provider_profile/provider_review_summary.dart';
 import 'fixed_price_models.dart';
 import 'fixed_price_service.dart';
+import 'usta_price_card.dart';
 
 /// One finished search, for saving it.
 typedef PriceSearch = ({FixedPriceJob job, String city, String district, num min, num max});
 
-/// Price research on the ustas' own fixed prices: pick a job and a district,
-/// see what each usta asks in total. Says so when one usta or none has a
+/// Price research on the ustas' own fixed prices: pick a district and see every
+/// usta with a price there, pick a job to compare it across them. Says so when one usta or none has a
 /// price; it never fills the gap with a guess.
 class PriceComparisonView extends ConsumerStatefulWidget {
   const PriceComparisonView({
@@ -51,6 +51,13 @@ class _PriceComparisonViewState extends ConsumerState<PriceComparisonView> {
   String? _city;
   String? _district;
   Future<FixedPriceComparison>? _result;
+
+  /// Every usta with a price in the chosen district, shown while no job is chosen.
+  Future<DistrictUstas>? _ustas;
+  String? _ustasPlace;
+
+  /// Services with a price in the district; only these can be picked there.
+  Set<String>? _openServices;
   bool _saving = false;
 
   @override
@@ -85,39 +92,41 @@ class _PriceComparisonViewState extends ConsumerState<PriceComparisonView> {
     _district = (_areas[_city] ?? const []).contains(district) ? district : null;
   }
 
-  /// Changes the search and, once it is complete, looks the prices up.
+  /// Changes the search and, once the place is known, looks the prices up.
   void _choose(VoidCallback change) => setState(() {
         change();
         final job = _job;
         final city = _city;
         final district = _district;
-        _result = job == null || city == null || district == null
-            ? null
-            : ref.read(fixedPriceServiceProvider).compare(jobId: job.id, city: city, district: district);
+        final placed = city != null && district != null;
+        final service = ref.read(fixedPriceServiceProvider);
+        _result = placed && job != null ? service.compare(jobId: job.id, city: city, district: district) : null;
+        // Picking a service or a job changes nothing in this list: no new call.
+        final place = placed ? '$city|$district' : null;
+        if (place != _ustasPlace || _ustas == null) {
+          _ustasPlace = place;
+          _openServices = null;
+          _ustas = placed ? service.ustasIn(city: city, district: district) : null;
+          _ustas?.then((found) => _narrowServices(place, found), onError: (_) {});
+        }
       });
+
+  void _narrowServices(String? place, DistrictUstas found) {
+    if (!mounted || place != _ustasPlace) return;
+    setState(() {
+      _openServices = {for (final usta in found.ustas) ...usta.services};
+      // A job already being compared stays: its answer names the nearest districts.
+      if (_job == null && !_openServices!.contains(_service?.name)) _service = null;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        mutedText('İşi ve ilçenizi seçin, oraya giden ustaların fiyatlarını hemen görün.'),
+        mutedText('İlçenizi seçin, oraya giden ustaların fiyatlarını hemen görün.'),
         const SizedBox(height: 16),
-        _picker<FixedPriceServiceGroup>(
-          'Hizmet',
-          _service,
-          {for (final s in widget.services) s: s.name},
-          (s) => _choose(() {
-            _service = s;
-            _job = null;
-          }),
-        ),
-        _picker<FixedPriceJob>(
-          'Yapılacak iş',
-          _job,
-          {for (final j in _service?.jobs ?? const <FixedPriceJob>[]) j: j.title},
-          (j) => _choose(() => _job = j),
-        ),
         _picker<String>(
           'İl',
           _city,
@@ -137,23 +146,45 @@ class _PriceComparisonViewState extends ConsumerState<PriceComparisonView> {
           UseMyLocationButton(onAccepted: (city, district) => _choose(() => _setPlace(city, district))),
           const SizedBox(height: 12),
         ],
+        _picker<FixedPriceServiceGroup>(
+          'Hizmet',
+          _service,
+          {
+            for (final s in widget.services)
+              if (_openServices == null || _openServices!.contains(s.name) || s == _service) s: s.name,
+          },
+          (s) => _choose(() {
+            _service = s;
+            _job = null;
+          }),
+        ),
+        _picker<FixedPriceJob>(
+          'Yapılacak iş',
+          _job,
+          {for (final j in _service?.jobs ?? const <FixedPriceJob>[]) j: j.title},
+          (j) => _choose(() => _job = j),
+        ),
         if (_result != null)
           FutureBuilder<FixedPriceComparison>(
             future: _result,
             builder: (context, snap) {
-              if (snap.connectionState != ConnectionState.done) {
-                return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
-              }
               final found = snap.data;
-              if (found == null) {
-                return Column(
-                  children: [
-                    mutedText(SafeUserError.messageFor(snap.error!, fallback: 'Fiyatlar şu an yüklenemedi.')),
-                    TextButton(onPressed: () => _choose(() {}), child: const Text('Tekrar dene')),
-                  ],
-                );
-              }
+              if (snap.connectionState != ConnectionState.done || found == null) return _waiting(snap);
               return found.offers.isEmpty ? _noPrice(found.otherDistricts) : _prices(found);
+            },
+          ),
+        if (_ustas != null && _job == null)
+          FutureBuilder<DistrictUstas>(
+            future: _ustas,
+            builder: (context, snap) {
+              final found = snap.data;
+              if (snap.connectionState != ConnectionState.done || found == null) return _waiting(snap);
+              // A chosen service narrows the list without asking the server again.
+              final ustas = [
+                for (final usta in found.ustas)
+                  if (_service == null || usta.services.contains(_service!.name)) usta,
+              ];
+              return ustas.isEmpty ? _noUsta(found.otherDistricts) : _allUstas(ustas);
             },
           ),
         const SizedBox(height: 8),
@@ -161,6 +192,18 @@ class _PriceComparisonViewState extends ConsumerState<PriceComparisonView> {
       ],
     );
   }
+
+  Widget _waiting(AsyncSnapshot<Object?> snap) => snap.connectionState != ConnectionState.done
+      ? const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
+      : Column(
+          children: [
+            mutedText(SafeUserError.messageFor(snap.error!, fallback: 'Fiyatlar şu an yüklenemedi.')),
+            TextButton(
+              onPressed: () => _choose(() => _ustas = null),
+              child: const Text('Tekrar dene'),
+            ),
+          ],
+        );
 
   Widget _picker<T>(String label, T? value, Map<T, String> options, ValueChanged<T?> onChanged) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
@@ -179,9 +222,10 @@ class _PriceComparisonViewState extends ConsumerState<PriceComparisonView> {
         ),
       );
 
-  Widget _requestButton() => FilledButton(
-        onPressed: () => widget.onCreateRequest(_service!.name),
-        child: const Text('Talep oluştur'),
+  /// Waiting for offers stays possible, after the prices (owner, 1 Jan 2027).
+  Widget _requestButton() => OutlinedButton(
+        onPressed: () => widget.onCreateRequest(_service?.name ?? ''),
+        child: const Text('Teklif beklemek istiyorum'),
       );
 
   Widget _noPrice(List<String> otherDistricts) => Column(
@@ -195,17 +239,45 @@ class _PriceComparisonViewState extends ConsumerState<PriceComparisonView> {
                 : 'Bu işe fiyat yazan ustalar şimdilik aşağıdaki ilçelere gidiyor. '
                     'Talep oluşturursanız size özel teklif de isteyebilirsiniz.',
           ),
-          if (otherDistricts.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final d in otherDistricts)
-                  ActionChip(label: Text(d), onPressed: () => _choose(() => _district = d)),
-              ],
-            ),
-          ],
+          ..._districtChips(otherDistricts),
+          const SizedBox(height: 16),
+          _requestButton(),
+        ],
+      );
+
+  List<Widget> _districtChips(List<String> districts) => [
+        if (districts.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final d in districts) ActionChip(label: Text(d), onPressed: () => _choose(() => _district = d)),
+            ],
+          ),
+        ],
+      ];
+
+  Widget _noUsta(List<String> otherDistricts) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          titleText('$_district henüz açılmadı'),
+          const SizedBox(height: 4),
+          mutedText(
+            'Bir ilçe, oraya gelen bir usta fiyatını yazınca açılır.'
+            '${otherDistricts.isEmpty ? '' : ' Şu an fiyat görebileceğiniz yakın ilçeler:'}',
+          ),
+          ..._districtChips(otherDistricts),
+        ],
+      );
+
+  Widget _allUstas(List<DistrictUsta> ustas) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          titleText('$_district ilçesine gelen ${ustas.length} usta'),
+          mutedText('Tutarlar o iş için ödeyeceğiniz toplamdır: servis ücreti, Cleanza hizmet bedeli ve KDV’si içindedir. '
+              'Bir işi ustalar arasında karşılaştırmak için yukarıdan işi seçin.'),
+          for (final usta in ustas) ...[const SizedBox(height: 8), DistrictUstaCard(usta: usta, district: _district!)],
           const SizedBox(height: 16),
           _requestButton(),
         ],
@@ -262,49 +334,31 @@ class _PriceComparisonViewState extends ConsumerState<PriceComparisonView> {
     if (mounted) setState(() => _saving = false);
   }
 
-  Widget _offer(FixedPriceOffer offer, {required bool ordering}) => Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => ProProfileScreen(
-                providerId: offer.providerId,
-                initialTab: ProProfileTab.prices,
-                pricesDistrict: _district,
+  Widget _offer(FixedPriceOffer offer, {required bool ordering}) => UstaPriceCard(
+        providerId: offer.providerId,
+        name: offer.name,
+        district: _district!,
+        child: Row(
+          children: [
+            UstaAvatar(photoUrl: offer.photoUrl),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(offer.name, style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700)),
+                  ProviderReviewSummary(providerId: offer.providerId),
+                  if (ordering && !offer.canOrder) mutedText('Şu an sipariş alamıyor'),
+                ],
               ),
             ),
-          ),
-          child: SectionCard(
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 24,
-                  backgroundColor: AppTheme.backgroundOlive,
-                  foregroundImage: offer.photoUrl == null ? null : NetworkImage(offer.photoUrl!),
-                  onForegroundImageError: offer.photoUrl == null ? null : (_, __) {},
-                  child: Icon(Icons.person, color: AppTheme.accentMustard),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(offer.name, style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700)),
-                      ProviderReviewSummary(providerId: offer.providerId),
-                      if (ordering && !offer.canOrder) mutedText('Şu an sipariş alamıyor'),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  formatTry(offer.total),
-                  style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.w800, fontSize: 18),
-                ),
-                Icon(Icons.chevron_right, color: AppTheme.secondaryGrey),
-              ],
+            const SizedBox(width: 8),
+            Text(
+              formatTry(offer.total),
+              style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.w800, fontSize: 18),
             ),
-          ),
+            Icon(Icons.chevron_right, color: AppTheme.secondaryGrey),
+          ],
         ),
       );
 }

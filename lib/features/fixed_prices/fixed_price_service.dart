@@ -68,6 +68,15 @@ class FixedPriceService {
     return [for (final service in answer['services'] as List) FixedPriceServiceGroup.fromMap(service as Map)];
   }
 
+  /// Every usta with a price who goes to the district, whatever the job.
+  Future<DistrictUstas> ustasIn({required String city, required String district}) async {
+    final answer = await _call('getFixedPriceComparison', {'city': city, 'district': district});
+    return (
+      ustas: [for (final usta in answer['ustas'] as List? ?? const []) DistrictUsta.fromMap(usta as Map)],
+      otherDistricts: [for (final name in answer['otherDistricts'] as List? ?? const []) '$name'],
+    );
+  }
+
   Future<FixedPriceComparison> compare({
     required String jobId,
     required String city,

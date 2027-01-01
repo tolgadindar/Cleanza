@@ -103,7 +103,7 @@ class MyFixedPrices {
 
 /// What a customer sees of an usta's prices: customer totals only.
 class PublicProviderPrices {
-  const PublicProviderPrices({required this.services, required this.totals, this.name = '', this.city = '', this.order});
+  const PublicProviderPrices({required this.services, required this.totals, this.name = '', this.city = '', this.order, this.customerOpen = false});
 
   factory PublicProviderPrices.fromMap(Map<dynamic, dynamic> map) => PublicProviderPrices(
         services: _groups(map['services']),
@@ -115,6 +115,7 @@ class PublicProviderPrices {
         ),
         name: '${map['name'] ?? ''}',
         city: '${map['city'] ?? ''}',
+        customerOpen: map['customerOpen'] == true,
         order: map['order'] == null ? null : FixedPriceOrderOptions.fromMap(map['order'] as Map),
       );
 
@@ -126,6 +127,9 @@ class PublicProviderPrices {
 
   /// The province of every district in [totals].
   final String city;
+
+  /// Customers see these prices; the usta's own preview says so.
+  final bool customerOpen;
 
   /// Null while this usta's prices can only be looked at.
   final FixedPriceOrderOptions? order;
@@ -150,6 +154,36 @@ class FixedPriceComparison {
   /// Districts of the same province with a price, nearest first, when the chosen one has none.
   final List<String> otherDistricts;
 }
+
+/// An usta with at least one price who goes to the chosen district.
+class DistrictUsta {
+  const DistrictUsta({
+    required this.providerId,
+    required this.name,
+    required this.photoUrl,
+    required this.services,
+    required this.jobs,
+  });
+
+  factory DistrictUsta.fromMap(Map<dynamic, dynamic> map) => DistrictUsta(
+        providerId: '${map['providerId']}',
+        name: '${map['name']}',
+        photoUrl: map['photoUrl'] as String?,
+        services: [for (final service in map['services'] as List) '$service'],
+        jobs: [for (final job in (map['jobs'] as List).cast<Map>()) (title: '${job['title']}', total: job['total'] as num)],
+      );
+
+  final String providerId;
+  final String name;
+  final String? photoUrl;
+  final List<String> services;
+
+  /// What the customer pays for each job alone, everything included.
+  final List<({String title, num total})> jobs;
+}
+
+/// [otherDistricts]: nearest first, only when [ustas] is empty.
+typedef DistrictUstas = ({List<DistrictUsta> ustas, List<String> otherDistricts});
 
 class FixedPriceOffer {
   const FixedPriceOffer({
