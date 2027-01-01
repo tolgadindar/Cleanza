@@ -8,10 +8,12 @@ import 'package:cleanza/screens/customer/customer_price_research_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Buca has two ustas, Bornova one, Çeşme none; "Raf takma" has no price anywhere.
 class _FakeService implements FixedPriceService {
-  _FakeService({this.open = true, this.fail = false});
+  _FakeService({this.open = true, this.fail = false, this.ordering = false});
+  final bool ordering;
   final bool open;
   final bool fail;
   final searches = <String>[];
@@ -44,14 +46,15 @@ class _FakeService implements FixedPriceService {
   }) async {
     searches.add('$jobId $city $district');
     Map<String, Object?> offer(String id, String name, num total) =>
-        {'providerId': id, 'name': name, 'photoUrl': null, 'total': total};
+        {'providerId': id, 'name': name, 'photoUrl': null, 'total': total, 'canOrder': id == 'b'};
     final offers = switch ((jobId, district)) {
       ('sifon', 'Buca') => [offer('a', 'Ali K.', 472), offer('b', 'Mehmet K.', 767)],
       ('sifon', 'Bornova') => [offer('a', 'Ali K.', 590)],
       _ => <Map<String, Object?>>[],
     };
     return FixedPriceComparison.fromMap({
-      'offers': offers,
+      'offers': offers.reversed.toList(),
+      'ordering': ordering,
       'otherDistricts': jobId == 'sifon' && offers.isEmpty ? ['Bornova', 'Buca'] : const [],
     });
   }
@@ -60,11 +63,11 @@ class _FakeService implements FixedPriceService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Future<void> _pump(WidgetTester tester, _FakeService service, {String district = 'Buca'}) async {
+Future<void> _pump(WidgetTester tester, _FakeService service, {String city = 'İzmir', String district = 'Buca'}) async {
   tester.view.physicalSize = const Size(390, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final user = UserModel.fromMap({'uid': 'c', 'city': 'İzmir', 'district': district});
+  final user = UserModel.fromMap({'uid': 'c', 'city': city, 'district': district});
   // The district file is a real asset read.
   await tester.runAsync(() async {
     await tester.pumpWidget(
@@ -113,6 +116,29 @@ void main() {
     expect(find.text('Buca için 2 ustanın yazdığı fiyatlar.'), findsOneWidget);
     expect(find.text('Mehmet K.'), findsOneWidget);
     expect(find.textContaining('En ucuz'), findsNothing);
+  });
+
+  testWidgets('says which usta cannot take an order now, only where the job can be ordered', (tester) async {
+    for (final ordering in [true, false]) {
+      await _pump(tester, _FakeService(ordering: ordering));
+      await _pick(tester, 'Hizmet', 'Su Tesisatı');
+      await _pick(tester, 'Yapılacak iş', 'Sifon değişimi');
+      expect(find.text('Şu an sipariş alamıyor'), ordering ? findsOneWidget : findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a place nobody named is asked, never guessed', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await _pump(tester, _FakeService(), city: '', district: '');
+    expect(find.text('İzmir'), findsNothing);
+    expect(find.text('Konumumu kullan'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    // A guest's place from the home page.
+    SharedPreferences.setMockInitialValues({'guest_customer_city': 'Artvin', 'guest_customer_district': 'Hopa'});
+    await _pump(tester, _FakeService(), city: '', district: '');
+    expect(find.text('Hopa'), findsOneWidget);
+    expect(find.text('Konumumu kullan'), findsNothing);
   });
 
   testWidgets('one usta: a price, not called a range', (tester) async {

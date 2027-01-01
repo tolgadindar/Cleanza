@@ -54,10 +54,15 @@ class MyFixedPrices {
     required this.termsVersion,
     required this.terms,
     required this.termsAccepted,
+    this.seen = 0,
+    this.orders = 0,
+    this.shouldReview = false,
+    this.stale = false,
   });
 
   factory MyFixedPrices.fromMap(Map<dynamic, dynamic> map) {
     final terms = map['terms'] as Map;
+    final activity = map['activity'] as Map? ?? const {};
     return MyFixedPrices(
       eligible: map['eligible'] == true,
       city: '${map['city']}',
@@ -67,6 +72,10 @@ class MyFixedPrices {
       termsVersion: '${terms['version']}',
       terms: [for (final item in terms['items'] as List) '$item'],
       termsAccepted: terms['accepted'] == true,
+      seen: (activity['seen'] as num? ?? 0).toInt(),
+      orders: (activity['orders'] as num? ?? 0).toInt(),
+      shouldReview: activity['review'] == true,
+      stale: map['stale'] == true,
     );
   }
 
@@ -80,11 +89,21 @@ class MyFixedPrices {
   final String termsVersion;
   final List<String> terms;
   final bool termsAccepted;
+
+  /// The usta's own numbers of the last 30 days: times shown to customers, orders.
+  final int seen;
+  final int orders;
+
+  /// Shown often without an order.
+  final bool shouldReview;
+
+  /// Too long unconfirmed: customers do not see the list until the next save.
+  final bool stale;
 }
 
 /// What a customer sees of an usta's prices: customer totals only.
 class PublicProviderPrices {
-  const PublicProviderPrices({required this.services, required this.totals, this.name = '', this.order});
+  const PublicProviderPrices({required this.services, required this.totals, this.name = '', this.city = '', this.order});
 
   factory PublicProviderPrices.fromMap(Map<dynamic, dynamic> map) => PublicProviderPrices(
         services: _groups(map['services']),
@@ -95,6 +114,7 @@ class PublicProviderPrices {
           ),
         ),
         name: '${map['name'] ?? ''}',
+        city: '${map['city'] ?? ''}',
         order: map['order'] == null ? null : FixedPriceOrderOptions.fromMap(map['order'] as Map),
       );
 
@@ -104,33 +124,48 @@ class PublicProviderPrices {
   final Map<String, Map<String, num>> totals;
   final String name;
 
+  /// The province of every district in [totals].
+  final String city;
+
   /// Null while this usta's prices can only be looked at.
   final FixedPriceOrderOptions? order;
 }
 
-/// What the ustas of one district ask for one job, lowest total first.
+/// What the ustas of one district ask for one job, lowest total first; the
+/// ustas who can take an order now come before the rest.
 class FixedPriceComparison {
-  const FixedPriceComparison({required this.offers, required this.otherDistricts});
+  const FixedPriceComparison({required this.offers, required this.otherDistricts, this.ordering = false});
 
   factory FixedPriceComparison.fromMap(Map<dynamic, dynamic> map) => FixedPriceComparison(
         offers: [for (final offer in map['offers'] as List) FixedPriceOffer.fromMap(offer as Map)],
         otherDistricts: [for (final district in map['otherDistricts'] as List) '$district'],
+        ordering: map['ordering'] == true,
       );
 
   final List<FixedPriceOffer> offers;
 
-  /// Districts of the same province with a price, when the chosen one has none.
+  /// The job can be ordered at these prices here.
+  final bool ordering;
+
+  /// Districts of the same province with a price, nearest first, when the chosen one has none.
   final List<String> otherDistricts;
 }
 
 class FixedPriceOffer {
-  const FixedPriceOffer({required this.providerId, required this.name, required this.photoUrl, required this.total});
+  const FixedPriceOffer({
+    required this.providerId,
+    required this.name,
+    required this.photoUrl,
+    required this.total,
+    this.canOrder = false,
+  });
 
   factory FixedPriceOffer.fromMap(Map<dynamic, dynamic> map) => FixedPriceOffer(
         providerId: '${map['providerId']}',
         name: '${map['name']}',
         photoUrl: map['photoUrl'] as String?,
         total: map['total'] as num,
+        canOrder: map['canOrder'] == true,
       );
 
   final String providerId;
@@ -139,6 +174,9 @@ class FixedPriceOffer {
 
   /// What the customer pays, everything included.
   final num total;
+
+  /// This usta can take an order right now.
+  final bool canOrder;
 }
 
 enum FixedPriceStatus {
@@ -149,6 +187,23 @@ enum FixedPriceStatus {
   const FixedPriceStatus(this.label);
   final String label;
 }
+
+/// Why the team should talk to an usta today; decided on the server
+/// (fixedPriceCallReason), most useful first.
+enum FixedPriceCallReason {
+  seenNoOrder('seen_no_order'),
+  stale('stale'),
+  partial('partial'),
+  none('none');
+
+  const FixedPriceCallReason(this.id);
+  final String id;
+}
+
+/// A search for a job nobody has priced in that district.
+typedef FixedPriceGap = ({String title, String city, String district, int count});
+
+typedef FixedPriceStaffList = ({List<FixedPriceEntry> ustas, List<FixedPriceGap> gaps});
 
 /// One approved usta in the CRM price list; amounts are what the usta is paid.
 class FixedPriceEntry {
@@ -165,6 +220,10 @@ class FixedPriceEntry {
     this.sawReminder = false,
     this.openedFromReminder = false,
     this.completedAfterReminder = false,
+    this.stale = false,
+    this.seen = 0,
+    this.orders = 0,
+    this.callReason,
   });
 
   factory FixedPriceEntry.fromMap(Map<dynamic, dynamic> map) {
@@ -184,6 +243,10 @@ class FixedPriceEntry {
       sawReminder: reminder['seen'] == true,
       openedFromReminder: reminder['opened'] == true,
       completedAfterReminder: reminder['completed'] == true,
+      stale: map['stale'] == true,
+      seen: (map['seen'] as num? ?? 0).toInt(),
+      orders: (map['orders'] as num? ?? 0).toInt(),
+      callReason: FixedPriceCallReason.values.where((r) => r.id == map['callReason']).firstOrNull,
     );
   }
 
@@ -205,6 +268,24 @@ class FixedPriceEntry {
   final bool openedFromReminder;
   final bool completedAfterReminder;
 
+  /// Unconfirmed for 60 days: customers do not see the list.
+  final bool stale;
+
+  /// In the last 30 days.
+  final int seen;
+  final int orders;
+
+  /// Null: nothing to talk about today.
+  final FixedPriceCallReason? callReason;
+
+  String get callText => switch (callReason) {
+        FixedPriceCallReason.seenNoOrder => 'Fiyatı 30 günde $seen kez gösterildi, sipariş gelmedi. Fiyatını gözden geçirsin.',
+        FixedPriceCallReason.stale => 'Fiyatlarını 60 gündür onaylamadı, müşteri artık göremiyor.',
+        FixedPriceCallReason.partial => '$summary. Kalanını yazsın.',
+        FixedPriceCallReason.none => 'Hiç fiyat yazmadı. Yazabileceği $jobCount iş var.',
+        null => '',
+      };
+
   /// What the usta still has to fill in.
   String get summary => switch (status) {
         FixedPriceStatus.ready => '$jobCount işten ${prices.length} fiyat, ${fees.length} ilçe',
@@ -216,7 +297,7 @@ class FixedPriceEntry {
 }
 
 /// Which entry the usta's home page card asks for; decided on the server.
-enum FixedPriceStep { start, jobs, fees }
+enum FixedPriceStep { start, jobs, fees, confirm }
 
 class FixedPriceReminder {
   const FixedPriceReminder({this.step, this.jobCount = 0, this.feeCount = 0, this.againIn});
@@ -224,7 +305,7 @@ class FixedPriceReminder {
   factory FixedPriceReminder.fromMap(Map<dynamic, dynamic> map) {
     final againInMs = map['againInMs'] as num?;
     return FixedPriceReminder(
-      step: map['show'] == true ? FixedPriceStep.values.byName('${map['step']}') : null,
+      step: map['show'] == true ? FixedPriceStep.values.where((s) => s.name == map['step']).firstOrNull : null,
       jobCount: (map['jobCount'] as num? ?? 0).toInt(),
       feeCount: (map['feeCount'] as num? ?? 0).toInt(),
       againIn: againInMs == null ? null : Duration(milliseconds: againInMs.ceil()),

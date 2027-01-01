@@ -254,6 +254,25 @@ class _MyFixedPricesScreenState extends ConsumerState<MyFixedPricesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (mine.stale || mine.seen > 0) ...[
+            SectionCard(
+              key: const Key('fixed_price_activity'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (mine.seen > 0)
+                    titleText('Son 30 günde fiyatlarınız ${mine.seen} kez gösterildi, ${mine.orders} sipariş geldi'),
+                  if (mine.shouldReview)
+                    mutedText('Sipariş gelmiyorsa iş fiyatlarınızı ve ilçe servis ücretlerinizi gözden geçirin. '
+                        'Profilinize iş fotoğrafı eklemek de yardımcı olur.'),
+                  if (mine.stale)
+                    mutedText('Fiyatlarınız 60 gündür onaylanmadığı için müşteriye gösterilmiyor. '
+                        'Kontrol edip Kaydet’e basın.'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           mutedText('Yaptığınız işlere size ödenecek tutarı yazın. Boş bıraktığınız iş listede görünmez. '
               'İstediğiniz zaman değiştirebilirsiniz.'),
           for (final service in mine.services) ...[

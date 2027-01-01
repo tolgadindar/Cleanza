@@ -41,11 +41,25 @@ class FixedPriceService {
   Future<void> suggestJob(String suggestion) =>
       _call('suggestFixedPriceJob', {'suggestion': suggestion});
 
-  /// Staff only: every approved usta who can set prices.
-  Future<List<FixedPriceEntry>> listForStaff() async {
+  /// Staff only: every approved usta who can set prices, and the searches that found none.
+  Future<FixedPriceStaffList> listForStaff() async {
     final answer = await _call('listProviderFixedPrices');
-    return [for (final usta in answer['ustas'] as List) FixedPriceEntry.fromMap(usta as Map)];
+    return (
+      ustas: [for (final usta in answer['ustas'] as List) FixedPriceEntry.fromMap(usta as Map)],
+      gaps: [
+        for (final gap in (answer['gaps'] as List? ?? const []).cast<Map>())
+          (
+            title: '${gap['title']}',
+            city: '${gap['city']}',
+            district: '${gap['district']}',
+            count: (gap['count'] as num).toInt(),
+          ),
+      ],
+    );
   }
+
+  /// Staff only: takes the usta off the call list for a week.
+  Future<void> markContacted(String providerId) => _call('markFixedPriceContact', {'providerId': providerId});
 
   /// The jobs a customer can compare; null while prices are closed to customers.
   Future<List<FixedPriceServiceGroup>?> comparableJobs() async {
@@ -69,7 +83,7 @@ class FixedPriceService {
       PublicProviderPrices.fromMap(await _call('getPublicProviderProfile', {'providerId': providerId}));
 
   /// What the customer pays for the whole basket, service fee counted once.
-  Future<num> quoteOrder({
+  Future<FixedPriceQuote> quoteOrder({
     required String providerId,
     required String district,
     required Map<String, int> quantities,
@@ -79,7 +93,11 @@ class FixedPriceService {
       'district': district,
       'items': FixedPriceOrderDraft.itemsOf(quantities),
     });
-    return answer['total'] as num;
+    final consent = answer['feeConsent'] as Map?;
+    return (
+      total: answer['total'] as num,
+      feeConsent: consent == null ? null : FixedPriceFeeConsent.fromMap(consent),
+    );
   }
 
   /// The usta's orders that still wait for them or for the payment.

@@ -25,7 +25,7 @@ class JobIntakeState {
     if (order != null) {
       selectedServiceType = order.title;
       urgency = 'planli';
-      city = FixedPriceOrderDraft.city;
+      city = order.city;
       district = order.district;
     }
     rebuildSteps();
@@ -182,9 +182,9 @@ class JobIntakeState {
         }
         final order = fixedPriceOrder;
         if (order != null &&
-            (city?.trim() != FixedPriceOrderDraft.city ||
+            (city?.trim() != order.city ||
                 district?.trim() != order.district)) {
-          return 'Bu fiyat ${order.district} ilçesi için. Başka bir ilçe için '
+          return 'Bu fiyat ${order.city} ${order.district} için. Başka bir ilçe için '
               'sipariş ekranına dönüp ilçeyi değiştir.';
         }
         return null;

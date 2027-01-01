@@ -50,6 +50,23 @@ export function fixedPriceJobsFor(user: Record<string, unknown>): FixedPriceJob[
   return FIXED_PRICE_JOBS.filter((job) => providerHasAnyCategory(provider, [job.serviceId]));
 }
 
+/**
+ * A price nobody confirmed for this long is not shown to customers and cannot be
+ * ordered (plan of 1 Jan 2027). The usta is asked a little earlier.
+ */
+const DAY_MS = 24 * 60 * 60 * 1000;
+export const PRICE_VALID_MS = 60 * DAY_MS;
+export const PRICE_CONFIRM_ASK_MS = 50 * DAY_MS;
+
+/** A Firestore time in ms, or null. */
+export const timeMs = (value: unknown): number | null =>
+  (value as { toMillis?: () => number } | null | undefined)?.toMillis?.() ?? null;
+
+/** Every save writes the time; a list without one is from before the rule and counts as fresh. */
+export function isStalePrice(confirmedAtMs: number | null, nowMs: number, limitMs = PRICE_VALID_MS): boolean {
+  return confirmedAtMs !== null && nowMs - confirmedAtMs > limitMs;
+}
+
 function wholeLira(value: unknown, label: string, min: number, max: number): number {
   // Number(null), Number('') and Number(true) are numbers; a price is not.
   if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
@@ -278,6 +295,8 @@ export type FixedPriceEntry = {
   services: string[];
   /** ready: has a price and a district; partial: only one of them; none: neither. */
   status: 'ready' | 'partial' | 'none';
+  /** Not confirmed for PRICE_VALID_MS: customers do not see the list. */
+  stale: boolean;
   jobCount: number;
   prices: { title: string; amount: number }[];
   fees: { district: string; amount: number }[];
@@ -295,6 +314,7 @@ export function fixedPriceEntry(
   user: Record<string, unknown>,
   saved: { city?: unknown; prices: Record<string, number>; fees: Record<string, number>; confirmedAtMs: number | null } | null,
   card: FixedPriceReminderTimes = { shownAtMs: null, openedAtMs: null, completedAtMs: null },
+  nowMs = Date.now(),
 ): FixedPriceEntry | null {
   const jobs = fixedPriceJobsFor(user);
   if (jobs.length === 0 || user.isTestAccount === true) return null;
@@ -312,6 +332,7 @@ export function fixedPriceEntry(
     city: canonicalProvince(saved?.city) ?? canonicalProvince(user.serviceCity) ?? canonicalProvince(user.city) ?? '',
     services: [...new Set(jobs.map((job) => FIXED_PRICE_SERVICES[job.serviceId]))],
     status: filled === 2 ? 'ready' : filled === 1 ? 'partial' : 'none',
+    stale: filled > 0 && isStalePrice(saved?.confirmedAtMs ?? null, nowMs),
     jobCount: jobs.length,
     prices,
     fees,
@@ -324,4 +345,29 @@ export function fixedPriceEntry(
         && card.completedAtMs >= card.shownAtMs,
     },
   };
+}
+
+/** Shown this often in 30 days without one order: worth a call about the price. */
+export const SEEN_WITHOUT_ORDER = 20;
+/** After a talk the usta is left alone this long. */
+export const CONTACT_PAUSE_MS = 7 * DAY_MS;
+
+/** Why the team should talk to an usta today, most useful first. */
+export const CALL_REASONS = ['seen_no_order', 'stale', 'partial', 'none'] as const;
+export type CallReason = (typeof CALL_REASONS)[number];
+
+/** Null: nothing to talk about, asked not to be called, or spoken to lately. */
+export function fixedPriceCallReason(params: {
+  entry: Pick<FixedPriceEntry, 'status' | 'stale'>;
+  seen: number;
+  orders: number;
+  contactedAtMs: number | null;
+  optedOut: boolean;
+  nowMs: number;
+}): CallReason | null {
+  const { entry, seen, orders, contactedAtMs, optedOut, nowMs } = params;
+  if (optedOut || (contactedAtMs !== null && nowMs - contactedAtMs < CONTACT_PAUSE_MS)) return null;
+  if (entry.status !== 'ready') return entry.status;
+  if (entry.stale) return 'stale';
+  return seen >= SEEN_WITHOUT_ORDER && orders === 0 ? 'seen_no_order' : null;
 }
