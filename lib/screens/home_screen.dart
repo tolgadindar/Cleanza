@@ -558,7 +558,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         onBack: _onShellBack,
         actions: [
           IconButton(
-            tooltip: 'İzmir\'in En İyi Ustaları',
+            tooltip: 'En İyi Ustalar',
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const BestProvidersScreen()),
@@ -1114,9 +1114,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                   user?.district != null && user?.city != null
                                   ? "${user!.district}, ${user.city}"
                                   : (_guestDistrict != null
-                                        ? "$_guestDistrict, İzmir"
+                                        ? "$_guestDistrict, ${_guestCity ?? TurkishCities.defaultCity}"
                                         : (user?.city ??
-                                              "Konum: İzmir ilçesi seçin"));
+                                              "Konum: il ve ilçe seçin"));
                               return Row(
                                 children: [
                                   Icon(
@@ -2927,7 +2927,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         SizedBox(width: 12.w),
                         Expanded(
                           child: Text(
-                            "İzmir İlçesi Seç",
+                            "İl ve İlçe Seç",
                             style: TextStyle(
                               color: AppTheme.textCream,
                               fontWeight: FontWeight.w600,
@@ -2979,22 +2979,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               city: user?.city,
               district: user?.district,
             );
-            const currentCity = 'İzmir';
-            final currentDistrict = location.city == currentCity
-                ? (location.district ?? '')
-                : (_guestCity == currentCity
-                      ? (_guestDistrict?.trim() ?? '')
-                      : '');
-            final districtsForSelectedCity = TurkishCities.districtsForCity(
-              currentCity,
+            // Every province can be picked: whether a district takes requests
+            // is the server's answer, not this list's.
+            final guestLocation = TurkishCities.normalizeLocationPair(
+              city: _guestCity,
+              district: _guestDistrict,
             );
-
-            const selectedCity = currentCity;
-            String selectedDistrict = currentDistrict.isNotEmpty
-                ? currentDistrict
-                : (districtsForSelectedCity.isNotEmpty
-                      ? districtsForSelectedCity.first
-                      : '');
+            final current = location.city != null ? location : guestLocation;
+            String selectedCity = current.city ?? TurkishCities.defaultCity;
+            String selectedDistrict =
+                current.district ??
+                TurkishCities.districtsForCity(selectedCity).first;
 
             return StatefulBuilder(
               builder: (context, setModalState) {
@@ -3006,7 +3001,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          "İzmir İlçe Seç",
+                          "İl ve İlçe Seç",
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
@@ -3020,6 +3015,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       ],
                     ),
                     SizedBox(height: 20.h),
+
+                    // İl Seçimi
+                    DropdownButtonFormField<String>(
+                      key: const ValueKey('home_city_picker'),
+                      initialValue: selectedCity,
+                      isExpanded: true,
+                      dropdownColor: AppTheme.surfaceOlive,
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: AppTheme.textCream,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: 'İl',
+                        labelStyle: TextStyle(color: AppTheme.textCream),
+                      ),
+                      items: [
+                        for (final city in TurkishCities.providerCities)
+                          DropdownMenuItem(value: city, child: Text(city)),
+                      ],
+                      onChanged: (city) {
+                        if (city == null || city == selectedCity) return;
+                        setModalState(() {
+                          selectedCity = city;
+                          selectedDistrict = TurkishCities.districtsForCity(
+                            city,
+                          ).first;
+                        });
+                      },
+                    ),
+                    SizedBox(height: 16.h),
 
                     // İlçe Seçimi
                     Text(

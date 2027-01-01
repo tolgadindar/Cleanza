@@ -181,7 +181,7 @@ class _ProviderQuickLeadScreenState extends State<ProviderQuickLeadScreen> {
         ),
         const SizedBox(height: 12),
         Text(
-          'İzmir’de işin kayıtlı, ödemen güvende, puanın rozete dönüşür. '
+          'İşin kayıtlı, ödemen güvende, puanın rozete dönüşür. '
           'Formu doldurun, ekibimiz sizi en kısa sürede arasın.',
           textAlign: TextAlign.center,
           style: TextStyle(

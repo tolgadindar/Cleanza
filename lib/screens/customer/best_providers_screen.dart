@@ -5,7 +5,7 @@ import '../../core/errors/safe_user_error.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/controller/firestore_provider.dart';
 
-/// İzmir'in En İyi Ustaları — müşteri tarafı kamuya açık liderlik listesi.
+/// En İyi Ustalar — müşteri tarafı kamuya açık liderlik listesi.
 /// Kazanç gösterilmez (usta mahremiyeti); bkz. FirestoreService.getProviderLeaderboard.
 class BestProvidersScreen extends ConsumerStatefulWidget {
   const BestProvidersScreen({super.key});
@@ -89,7 +89,7 @@ class _BestProvidersScreenState extends ConsumerState<BestProvidersScreen>
       appBar: AppBar(
         backgroundColor: AppTheme.surfaceOlive,
         foregroundColor: AppTheme.textCream,
-        title: const Text('İzmir\'in En İyi Ustaları'),
+        title: const Text('En İyi Ustalar'),
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
