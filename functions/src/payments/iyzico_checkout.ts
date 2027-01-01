@@ -11,6 +11,7 @@ import { assertMoneyEquation, isStrictIsolatedTest, minorToMoney, moneyToMinor }
 import { resolveClientIp } from './payment_helpers';
 import { assertLiveFinanceOwnership, assertPrivateFinanceIsolation, isApprovedFinanceProfile } from './provider_finance_private';
 import { assertMarketLocationAllowed } from '../admin/market_location_management';
+import { assertFixedPriceOffer } from '../marketplace/fixed_price_orders';
 import { membershipCanFinance, resolveOrgMembership } from '../marketplace/organization_membership';
 import { assertCumulativeBudget } from '../marketplace/corporate_recurring_system';
 import { ensureIyzicoSubMerchantForUid } from './iyzico_submerchant';
@@ -268,9 +269,12 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
     job.isTestData === true,
   );
 
+  // An order at an usta's fixed price opened its own district, and its amount is on a server-only record.
+  const fixedPriceOrder = !productOrder && (await assertFixedPriceOffer(jobId, offerId, offer));
+
   const serviceCity = String(job.city ?? '').trim();
   const serviceDistrict = String(job.district ?? '').trim();
-  if (serviceCity && serviceDistrict) {
+  if (serviceCity && serviceDistrict && !fixedPriceOrder) {
     await assertMarketLocationAllowed({
       city: serviceCity,
       district: serviceDistrict,

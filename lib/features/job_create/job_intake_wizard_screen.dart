@@ -204,7 +204,7 @@ class _JobIntakeWizardScreenState extends ConsumerState<JobIntakeWizardScreen> {
     final user = ref.read(currentUserModelProvider).value;
     if (user != null &&
         (order == null ||
-            (user.city == FixedPriceOrderDraft.city &&
+            (user.city == order.city &&
                 user.district == order.district))) {
       _state.city = user.city;
       _state.district = user.district;

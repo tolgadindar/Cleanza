@@ -1,7 +1,10 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.FIXED_PRICE_ORDER_TEXTS = exports.DECLINE_REASONS = exports.ORDERABLE_JOBS = exports.FIXED_PRICE_OFFER = exports.CUSTOMER_PAY_MS = exports.USTA_ANSWER_MS = exports.MAX_ORDER_QUANTITY = exports.FIXED_PRICE_ORDER_CITY = void 0;
+exports.FIXED_PRICE_ORDER_TEXTS = exports.DECLINE_REASONS = exports.FEE_CONSENT_VERSION = exports.isOrderable = exports.ORDERABLE_JOBS = exports.FIXED_PRICE_OFFER = exports.CUSTOMER_PAY_MS = exports.USTA_ANSWER_MS = exports.MAX_ORDER_QUANTITY = void 0;
+exports.orderingOpen = orderingOpen;
 exports.openOrderDistricts = openOrderDistricts;
+exports.feeConsentFor = feeConsentFor;
+exports.checkFeeConsent = checkFeeConsent;
 exports.orderOptions = orderOptions;
 exports.normalizeOrderItems = normalizeOrderItems;
 exports.orderJobIds = orderJobIds;
@@ -10,8 +13,8 @@ exports.orderService = orderService;
 exports.orderTitle = orderTitle;
 exports.orderDescription = orderDescription;
 /**
- * Ordering at an usta's fixed price (owner decision 2026-12-30: ten jobs,
- * İzmir, closed to customers until opened): pure rules, no I/O.
+ * Ordering at an usta's fixed price (owner decisions 2026-12-30 ten jobs,
+ * 2027-01-01 all of Türkiye; closed to customers until opened): pure rules, no I/O.
  *
  * The customer picks jobs of one usta, answers a few scope questions and sends
  * the request; the price is locked, but nothing is paid before the usta has
@@ -21,7 +24,6 @@ exports.orderDescription = orderDescription;
 const https_1 = require("firebase-functions/v2/https");
 const fixed_price_jobs_1 = require("./fixed_price_jobs");
 const fixed_price_core_1 = require("./fixed_price_core");
-exports.FIXED_PRICE_ORDER_CITY = 'İzmir';
 exports.MAX_ORDER_QUANTITY = 10;
 /** The usta answers in this time, or the order closes by itself. */
 exports.USTA_ANSWER_MS = 24 * 60 * 60 * 1000;
@@ -146,20 +148,56 @@ exports.ORDERABLE_JOBS = {
 };
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 const isOrderable = (id) => Object.prototype.hasOwnProperty.call(exports.ORDERABLE_JOBS, id);
-/** The districts where this viewer can order; empty = ordering is closed. */
-function openOrderDistricts(settings, viewerIsTest, served) {
+exports.isOrderable = isOrderable;
+/** Two switches: customers may look (`customerOpen`) and may also order (`orderOpen`). */
+function orderingOpen(settings) {
+    return settings.customerOpen === true && settings.orderOpen === true;
+}
+/**
+ * The districts of the usta's province where this viewer can order; empty =
+ * closed. A district opens by itself: an usta who wrote a price and a service
+ * fee for it is enough. Staff close a place with `closedPlaces`, "Ankara" or
+ * "Ankara|Merkez": a district name alone exists in several provinces.
+ */
+function openOrderDistricts(settings, viewerIsTest, city, served) {
     // A test account tries the flow with a test usta before it opens.
     if (viewerIsTest)
         return [...served];
-    if (settings.customerOpen !== true || !Array.isArray(settings.orderDistricts))
+    if (!orderingOpen(settings))
         return [];
-    const open = new Set(settings.orderDistricts.map(text));
-    return served.filter((district) => open.has(district));
+    const closed = new Set(Array.isArray(settings.closedPlaces) ? settings.closedPlaces.map(text) : []);
+    return closed.has(city) ? [] : served.filter((district) => !closed.has(`${city}|${district}`));
+}
+/**
+ * What the customer agrees to apart from the order itself (owner decision
+ * 2026-12-27). DRAFT wording: needs the owner's approval before ordering opens.
+ * Change the version with the text.
+ */
+exports.FEE_CONSENT_VERSION = '2027-01-01-taslak';
+/** Null when the usta comes for free: then there is nothing to keep. */
+function feeConsentFor(fee) {
+    if (fee <= 0)
+        return null;
+    return {
+        version: exports.FEE_CONSENT_VERSION,
+        fee,
+        text: `Usta adrese geldiğinde iş anlattığımdan farklı çıkar ve ben vazgeçersem, usta durumu fotoğraflar ve Cleanza onaylarsa ` +
+            `ödediğim tutardan ${fee.toLocaleString('tr-TR')} TL servis ücretinin ustada kalmasını, kalanının bana iade edilmesini kabul ediyorum.`,
+    };
+}
+/** The consent to store with the order; throws unless it was given for this very fee. */
+function checkFeeConsent(fee, raw) {
+    const asked = feeConsentFor(fee);
+    const given = (raw ?? {});
+    if (asked && (given.version !== asked.version || given.fee !== asked.fee)) {
+        throw new https_1.HttpsError('failed-precondition', 'Servis ücretiyle ilgili onay kutusunu işaretleyin. Kutuyu görmüyorsanız sayfayı ya da uygulamayı yenileyin.');
+    }
+    return asked;
 }
 /** What the order screen needs, or null when nothing of this usta can be ordered. */
 function orderOptions(params) {
-    const jobs = params.jobIds.filter(isOrderable).map((id) => ({ id, questions: exports.ORDERABLE_JOBS[id] }));
-    if (params.city !== exports.FIXED_PRICE_ORDER_CITY || !params.districts.length || !jobs.length)
+    const jobs = params.jobIds.filter(exports.isOrderable).map((id) => ({ id, questions: exports.ORDERABLE_JOBS[id] }));
+    if (!params.districts.length || !jobs.length)
         return null;
     return { districts: [...params.districts], jobs, maxQuantity: exports.MAX_ORDER_QUANTITY };
 }
@@ -169,7 +207,7 @@ function normalizeOrderItems(raw) {
     const items = list.map((entry) => {
         const id = text(entry?.jobId);
         const quantity = entry?.quantity;
-        const job = isOrderable(id) ? (0, fixed_price_core_1.fixedPriceJob)(id) : undefined;
+        const job = (0, exports.isOrderable)(id) ? (0, fixed_price_core_1.fixedPriceJob)(id) : undefined;
         if (!job || seen.has(id))
             throw new https_1.HttpsError('invalid-argument', 'Listeden bir iş seçin.');
         if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > exports.MAX_ORDER_QUANTITY) {

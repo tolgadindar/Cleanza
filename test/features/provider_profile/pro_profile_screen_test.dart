@@ -35,6 +35,7 @@ class _Prices implements FixedPriceService {
           ],
         },
       ],
+      'city': 'İzmir',
       'totals': {
         'Bornova': {'sifon': 1003},
         'Buca': {'sifon': 708},

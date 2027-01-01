@@ -486,12 +486,17 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
     });
     marketCategoryOverrides = marketResult.categoryOverrides;
   } catch (error) {
-    const message = error instanceof Error ? error.message : UNAVAILABLE_MESSAGE;
-    throwJobCreateError('failed-precondition', {
-      reasonCode: isEmergency ? 'market_emergency_denied' : 'market_location_denied',
-      message,
-      ...ctx,
-    });
+    if (!isFixedPriceOrder || !(error instanceof HttpsError) || error.code !== 'failed-precondition') {
+      const message = error instanceof Error ? error.message : UNAVAILABLE_MESSAGE;
+      throwJobCreateError('failed-precondition', {
+        reasonCode: isEmergency ? 'market_emergency_denied' : 'market_location_denied',
+        message,
+        ...ctx,
+      });
+    }
+    // The usta who wrote this price opens the district for the order (fixed_price_orders.ts).
+    const details = error.details as { categoryOverrides?: Record<string, boolean> } | undefined;
+    marketCategoryOverrides = details?.categoryOverrides ?? {};
   }
 
   const media = validateMedia(input.media);
@@ -504,6 +509,7 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
         district,
         neighborhood,
         testRunId: sandbox.jobSandboxTestRunId,
+        categoryOverrides: marketCategoryOverrides,
         raw: input.fixedPriceOrder,
       })
     : null;

@@ -1,8 +1,9 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.FIXED_PRICE_REMINDER_PAUSE_MS = exports.FIXED_PRICE_TERMS = exports.FIXED_PRICE_TERMS_VERSION = exports.MAX_JOB_SUGGESTION_LENGTH = exports.MAX_SERVICE_FEE = exports.MAX_FIXED_PRICE = void 0;
+exports.CALL_REASONS = exports.CONTACT_PAUSE_MS = exports.SEEN_WITHOUT_ORDER = exports.FIXED_PRICE_REMINDER_PAUSE_MS = exports.timeMs = exports.PRICE_CONFIRM_ASK_MS = exports.PRICE_VALID_MS = exports.FIXED_PRICE_TERMS = exports.FIXED_PRICE_TERMS_VERSION = exports.MAX_JOB_SUGGESTION_LENGTH = exports.MAX_SERVICE_FEE = exports.MAX_FIXED_PRICE = void 0;
 exports.fixedPriceJob = fixedPriceJob;
 exports.fixedPriceJobsFor = fixedPriceJobsFor;
+exports.isStalePrice = isStalePrice;
 exports.normalizeFixedPrices = normalizeFixedPrices;
 exports.normalizeServiceFees = normalizeServiceFees;
 exports.pricesToConfirm = pricesToConfirm;
@@ -14,6 +15,7 @@ exports.compareFixedPrices = compareFixedPrices;
 exports.missingFixedPriceStep = missingFixedPriceStep;
 exports.fixedPriceProgress = fixedPriceProgress;
 exports.fixedPriceEntry = fixedPriceEntry;
+exports.fixedPriceCallReason = fixedPriceCallReason;
 /**
  * Fixed prices ustas set for defined jobs (owner decision 2026-12-27): pure
  * rules, no I/O.
@@ -55,6 +57,20 @@ function fixedPriceJobsFor(user) {
     if (!(0, product_order_core_1.isProviderUserDoc)(user) || !(0, provider_match_helpers_1.isApprovedProviderDoc)(provider))
         return [];
     return fixed_price_jobs_1.FIXED_PRICE_JOBS.filter((job) => (0, provider_match_helpers_1.providerHasAnyCategory)(provider, [job.serviceId]));
+}
+/**
+ * A price nobody confirmed for this long is not shown to customers and cannot be
+ * ordered (plan of 1 Jan 2027). The usta is asked a little earlier.
+ */
+const DAY_MS = 24 * 60 * 60 * 1000;
+exports.PRICE_VALID_MS = 60 * DAY_MS;
+exports.PRICE_CONFIRM_ASK_MS = 50 * DAY_MS;
+/** A Firestore time in ms, or null. */
+const timeMs = (value) => value?.toMillis?.() ?? null;
+exports.timeMs = timeMs;
+/** Every save writes the time; a list without one is from before the rule and counts as fresh. */
+function isStalePrice(confirmedAtMs, nowMs, limitMs = exports.PRICE_VALID_MS) {
+    return confirmedAtMs !== null && nowMs - confirmedAtMs > limitMs;
 }
 function wholeLira(value, label, min, max) {
     // Number(null), Number('') and Number(true) are numbers; a price is not.
@@ -221,7 +237,7 @@ function fixedPriceProgress(user, saved) {
  * One usta's line in the CRM price list; null for an account that cannot set
  * prices or is a test account. A price for a service the usta left no longer counts.
  */
-function fixedPriceEntry(providerId, user, saved, card = { shownAtMs: null, openedAtMs: null, completedAtMs: null }) {
+function fixedPriceEntry(providerId, user, saved, card = { shownAtMs: null, openedAtMs: null, completedAtMs: null }, nowMs = Date.now()) {
     const jobs = fixedPriceJobsFor(user);
     if (jobs.length === 0 || user.isTestAccount === true)
         return null;
@@ -239,6 +255,7 @@ function fixedPriceEntry(providerId, user, saved, card = { shownAtMs: null, open
         city: (0, tr_provinces_1.canonicalProvince)(saved?.city) ?? (0, tr_provinces_1.canonicalProvince)(user.serviceCity) ?? (0, tr_provinces_1.canonicalProvince)(user.city) ?? '',
         services: [...new Set(jobs.map((job) => fixed_price_jobs_1.FIXED_PRICE_SERVICES[job.serviceId]))],
         status: filled === 2 ? 'ready' : filled === 1 ? 'partial' : 'none',
+        stale: filled > 0 && isStalePrice(saved?.confirmedAtMs ?? null, nowMs),
         jobCount: jobs.length,
         prices,
         fees,
@@ -251,4 +268,21 @@ function fixedPriceEntry(providerId, user, saved, card = { shownAtMs: null, open
                 && card.completedAtMs >= card.shownAtMs,
         },
     };
+}
+/** Shown this often in 30 days without one order: worth a call about the price. */
+exports.SEEN_WITHOUT_ORDER = 20;
+/** After a talk the usta is left alone this long. */
+exports.CONTACT_PAUSE_MS = 7 * DAY_MS;
+/** Why the team should talk to an usta today, most useful first. */
+exports.CALL_REASONS = ['seen_no_order', 'stale', 'partial', 'none'];
+/** Null: nothing to talk about, asked not to be called, or spoken to lately. */
+function fixedPriceCallReason(params) {
+    const { entry, seen, orders, contactedAtMs, optedOut, nowMs } = params;
+    if (optedOut || (contactedAtMs !== null && nowMs - contactedAtMs < exports.CONTACT_PAUSE_MS))
+        return null;
+    if (entry.status !== 'ready')
+        return entry.status;
+    if (entry.stale)
+        return 'stale';
+    return seen >= exports.SEEN_WITHOUT_ORDER && orders === 0 ? 'seen_no_order' : null;
 }

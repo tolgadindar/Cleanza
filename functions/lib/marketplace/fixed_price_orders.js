@@ -2,11 +2,13 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.fixedPriceOrderExpiryCron = exports.respondFixedPriceOrder = exports.listMyFixedPriceOrders = exports.quoteFixedPriceOrder = exports.PROVIDER_ORDERS_ROUTE = exports.FIXED_PRICE_ORDERS = void 0;
 exports.fixedPriceOrderOptions = fixedPriceOrderOptions;
+exports.ustaCanTakeOrder = ustaCanTakeOrder;
 exports.quoteFixedPriceOrderHandler = quoteFixedPriceOrderHandler;
 exports.prepareFixedPriceOrder = prepareFixedPriceOrder;
 exports.announceFixedPriceOrder = announceFixedPriceOrder;
 exports.listMyFixedPriceOrdersHandler = listMyFixedPriceOrdersHandler;
 exports.respondFixedPriceOrderHandler = respondFixedPriceOrderHandler;
+exports.assertFixedPriceOffer = assertFixedPriceOffer;
 exports.settleFixedPriceOrder = settleFixedPriceOrder;
 exports.runFixedPriceOrderExpiry = runFixedPriceOrderExpiry;
 /**
@@ -18,12 +20,15 @@ exports.runFixedPriceOrderExpiry = runFixedPriceOrderExpiry;
  *
  * No money moves before the usta's yes. `fixedPriceOrders/{jobId}` is server
  * only and holds what the usta is paid; the job carries the customer total.
- * Closed to customers until system_settings/fixedPrices has `customerOpen` and
- * the district in `orderDistricts`.
+ * Closed to customers until system_settings/fixedPrices has both `customerOpen`
+ * and `orderOpen`. From then on every district opens where an usta who can take
+ * the order has priced it, in any province, also where `market_locations` is
+ * still closed; `closedPlaces` and a category closed by hand stay closed.
  */
 const https_1 = require("firebase-functions/v2/https");
 const scheduler_1 = require("firebase-functions/v2/scheduler");
 const admin_control_center_1 = require("../admin/admin_control_center");
+const tr_provinces_1 = require("../admin/tr_provinces");
 const phone_identity_registry_1 = require("../identity/phone_identity_registry");
 const phone_verification_core_1 = require("../identity/phone_verification_core");
 const legal_acceptance_assert_1 = require("../legal/legal_acceptance_assert");
@@ -59,14 +64,14 @@ async function fixedPriceOrderOptions(params) {
     const prices = numbers(saved.prices);
     const jobIds = (0, fixed_price_core_1.fixedPriceJobsFor)(user).map((job) => job.id).filter((id) => prices[id] !== undefined);
     const viewerIsTest = viewer.isTestAccount === true;
-    if (viewerIsTest !== (user.isTestAccount === true))
+    if (viewerIsTest !== (user.isTestAccount === true) || (0, fixed_price_core_1.isStalePrice)((0, fixed_price_core_1.timeMs)(saved.confirmedAt), Date.now()))
         return null;
-    const districts = (0, fixed_price_order_core_1.openOrderDistricts)(settings, viewerIsTest, Object.keys(numbers(saved.fees)));
-    return (0, fixed_price_order_core_1.orderOptions)({ city: (0, product_order_core_1.productCity)(saved.city), districts, jobIds });
+    const districts = (0, fixed_price_order_core_1.openOrderDistricts)(settings, viewerIsTest, (0, product_order_core_1.productCity)(saved.city), Object.keys(numbers(saved.fees)));
+    return (0, fixed_price_order_core_1.orderOptions)({ districts, jobIds });
 }
 /** Checks everything that can stop an order, then prices it from the usta's saved list. */
 async function quoteOrder(params) {
-    const { customerId, customer, providerId, city, district } = params;
+    const { customerId, customer, providerId, district } = params;
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(providerId))
         throw new https_1.HttpsError('invalid-argument', 'Usta bilgisi gerekli.');
     const items = (0, fixed_price_order_core_1.normalizeOrderItems)(params.items);
@@ -74,7 +79,9 @@ async function quoteOrder(params) {
     const options = await fixedPriceOrderOptions({ viewer: customer, user: usta, saved });
     if (!options)
         throw new https_1.HttpsError('failed-precondition', 'Hazır fiyattan sipariş henüz açık değil.');
-    if (city !== fixed_price_order_core_1.FIXED_PRICE_ORDER_CITY || !options.districts.includes(district)) {
+    // District names repeat across provinces: the price counts only in its own.
+    const city = (0, product_order_core_1.productCity)(saved.city);
+    if ((params.city !== undefined && (0, tr_provinces_1.canonicalProvince)(params.city) !== city) || !options.districts.includes(district)) {
         throw new https_1.HttpsError('failed-precondition', 'Bu ustadan bu ilçede sipariş verilemiyor.');
     }
     if (customerId && (providerId === customerId || (await (0, phone_identity_registry_1.separateBuyerOwnerUid)(customerId)) === providerId)) {
@@ -89,15 +96,7 @@ async function quoteOrder(params) {
     if (total === null) {
         throw new https_1.HttpsError('failed-precondition', 'Usta fiyat listesini değiştirdi. Sayfayı yenileyip tekrar seçin.');
     }
-    await assertUstaCanTake(providerId, usta, {
-        ...jobService(items),
-        title: (0, fixed_price_order_core_1.orderTitle)(items),
-        city,
-        district,
-        neighborhood: params.neighborhood,
-        isTestData: customer.isTestAccount === true,
-        testRunId: params.testRunId,
-    }).catch((error) => {
+    await assertUstaCanTake(providerId, usta, askedJob(items, { city, district, neighborhood: params.neighborhood }, customer, params.testRunId)).catch((error) => {
         if (!(error instanceof https_1.HttpsError))
             throw error;
         // The gate speaks to the usta ("your IBAN is missing"); the customer only needs the outcome.
@@ -106,6 +105,21 @@ async function quoteOrder(params) {
     });
     const amount = (0, fixed_price_order_core_1.orderJobIds)(items).reduce((sum, id) => sum + prices[id], fees[district]);
     return { usta, items, prices, fee: fees[district], amount, total };
+}
+/** The job as the usta gate reads it, before there is one. */
+function askedJob(items, place, customer, testRunId) {
+    return { ...jobService(items), title: (0, fixed_price_order_core_1.orderTitle)(items), ...place, isTestData: customer.isTestAccount === true, testRunId };
+}
+/** For the price comparison: could this usta take an order for the job right now? */
+async function ustaCanTakeOrder(params) {
+    const { viewer, viewerId, providerId, user, jobId, city, district } = params;
+    const testRunId = (0, customer_job_create_sandbox_context_1.resolveCustomerJobCreateSandboxContext)(viewer, viewerId, {}).jobSandboxTestRunId;
+    const items = (0, fixed_price_order_core_1.normalizeOrderItems)([{ jobId, quantity: 1 }]);
+    return assertUstaCanTake(providerId, user, askedJob(items, { city, district, neighborhood: '' }, viewer, testRunId)).then(() => true, (error) => {
+        if (!(error instanceof https_1.HttpsError))
+            console.error('FIXED_PRICE_CAN_ORDER_CHECK_FAILED', { providerId, error: String(error) });
+        return false;
+    });
 }
 function jobService(items) {
     const { serviceId, name } = (0, fixed_price_order_core_1.orderService)(items);
@@ -151,14 +165,13 @@ async function quoteFixedPriceOrderHandler(request) {
         customerId: uid,
         customer,
         providerId: text(data.providerId),
-        city: fixed_price_order_core_1.FIXED_PRICE_ORDER_CITY,
         district: text(data.district),
         neighborhood: '',
         items: data.items,
         // The same test run the job itself will carry (undefined for real customers).
         testRunId: (0, customer_job_create_sandbox_context_1.resolveCustomerJobCreateSandboxContext)(customer, uid, {}).jobSandboxTestRunId,
     });
-    return { total: quote.total };
+    return { total: quote.total, feeConsent: (0, fixed_price_order_core_1.feeConsentFor)(quote.fee) };
 }
 /**
  * Called by createCustomerJobRequest: re-checks the order on the server's own
@@ -171,10 +184,14 @@ async function prepareFixedPriceOrder(params) {
     const providerId = text(raw.providerId);
     const quote = await quoteOrder({ ...params, providerId, items: raw.items });
     const { items, prices, fee, amount, total } = quote;
+    if (params.categoryOverrides?.[(0, fixed_price_order_core_1.orderService)(items).serviceId] === false) {
+        throw new https_1.HttpsError('failed-precondition', 'Bu hizmet bu ilçede şu an kapalı.');
+    }
     const answers = (0, fixed_price_order_core_1.checkOrderAnswers)(items, raw.answers);
     if (raw.seenTotal !== total) {
         throw new https_1.HttpsError('failed-precondition', 'Usta fiyatını az önce değiştirdi. Geri dönüp yeni tutara bakın.');
     }
+    const feeConsent = (0, fixed_price_order_core_1.checkFeeConsent)(fee, raw.feeConsent);
     const mine = await db().collection(exports.FIXED_PRICE_ORDERS).where('customerId', '==', customerId).get();
     if (mine.docs.some((doc) => doc.data().providerId === providerId && OPEN_ORDER_STATUSES.includes(text(doc.data().status)))) {
         throw new https_1.HttpsError('failed-precondition', 'Bu ustaya verdiğiniz bir sipariş zaten açık. İşlerim bölümünden bakabilirsiniz.');
@@ -210,6 +227,7 @@ async function prepareFixedPriceOrder(params) {
             items: items.map(({ job, quantity }) => ({ jobId: job.id, title: job.title, quantity, unitPrice: prices[job.id] })),
             answers,
             serviceFee: fee,
+            feeConsent: feeConsent && { ...feeConsent, acceptedAt: now },
             providerAmount: amount,
             customerTotal: total,
             expiresAtMs,
@@ -383,6 +401,20 @@ async function respondFixedPriceOrderHandler(request) {
         await tellStaff(mine, `Usta siparişi almadı: ${fixed_price_order_core_1.DECLINE_REASONS[reason]}`);
     }
     return { ok: true };
+}
+/**
+ * For the checkout: false for an ordinary job. An order is paid only at the
+ * amount the usta said yes to, whatever the offer document says by now.
+ */
+async function assertFixedPriceOffer(jobId, offerId, offer) {
+    const order = await read(exports.FIXED_PRICE_ORDERS, jobId);
+    if (!order.jobId)
+        return false;
+    if (order.offerId !== offerId || !['approved', 'accepted'].includes(text(order.status))
+        || (0, cleanza_pricing_1.readProviderAmountFromOffer)(offer) !== order.providerAmount) {
+        throw new https_1.HttpsError('failed-precondition', 'Sipariş tutarı doğrulanamadı. Cleanza ekibine yazın.');
+    }
+    return true;
 }
 /** From onJobStatusUpdated: the customer paid, or gave the order up. */
 async function settleFixedPriceOrder(jobId, job) {

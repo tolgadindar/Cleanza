@@ -28,6 +28,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// getPublicProviderProfile's answer: two orderable jobs, orders open in Buca.
 Map<String, Object?> _profile({bool open = true}) => {
       'name': 'Ali K.',
+      'city': 'Ankara',
       'services': [
         {
           'name': 'Montaj',
@@ -75,7 +76,8 @@ class _FakeService implements FixedPriceService {
   _FakeService({this.open = true});
   final bool open;
   final quotes = <Map<String, int>>[];
-  final pending = <Completer<num>>[];
+  final pending = <Completer<FixedPriceQuote>>[];
+  FixedPriceFeeConsent? feeConsent = const FixedPriceFeeConsent(version: 'v1', fee: 200, text: '200 TL ustada kalabilir');
   bool holdQuotes = false;
   String? response;
   bool waiting = true;
@@ -85,15 +87,17 @@ class _FakeService implements FixedPriceService {
       PublicProviderPrices.fromMap(_profile(open: open));
 
   @override
-  Future<num> quoteOrder({
+  Future<FixedPriceQuote> quoteOrder({
     required String providerId,
     required String district,
     required Map<String, int> quantities,
   }) {
     quotes.add(quantities);
-    final answer = Completer<num>();
+    final answer = Completer<FixedPriceQuote>();
     pending.add(answer);
-    if (!holdQuotes) answer.complete(quantities.values.fold<num>(0, (a, b) => a + b) * 500);
+    if (!holdQuotes) {
+      answer.complete((total: quantities.values.fold<num>(0, (a, b) => a + b) * 500, feeConsent: feeConsent));
+    }
     return answer.future;
   }
 
@@ -160,6 +164,7 @@ FilledButton _button(WidgetTester tester, String label) =>
 FixedPriceOrderDraft _draft({String usta = 'Ali K.'}) => FixedPriceOrderDraft(
       providerId: 'u',
       providerName: usta,
+      city: 'Ankara',
       district: 'Buca',
       categoryName: 'Montaj',
       title: 'Raf takma (2 adet)',
@@ -221,8 +226,13 @@ void main() {
       await tester.pumpAndSettle();
       // Two is the most the server takes.
       expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.add_circle_outline)).onPressed, isNull);
+      // The service fee needs its own yes.
+      expect(_button(tester, 'Fotoğraf ve adrese geç').onPressed, isNull);
+      await tester.tap(find.byKey(const Key('fee_consent')));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Fotoğraf ve adrese geç'));
 
+      expect(draft!.city, 'Ankara');
       expect(draft!.categoryName, 'Montaj');
       expect(draft!.toPayload(), {
         'providerId': 'u',
@@ -233,6 +243,7 @@ void main() {
           'raf': {'duvar': 'beton'},
         },
         'seenTotal': 1000,
+        'feeConsent': {'version': 'v1', 'fee': 200},
       });
       expect(draft!.answerLines, {'Duvar nasıl?': 'Beton'});
     });
@@ -246,6 +257,24 @@ void main() {
       expect(find.text('Fotoğraf ve adrese geç'), findsNothing);
     });
 
+    testWidgets('another fee needs another yes, no fee needs none', (tester) async {
+      final service = _FakeService();
+      await _pump(tester, service, screen((_) {}));
+      await tester.tap(find.text('Beton'));
+      await tester.tap(find.byKey(const Key('fee_consent')));
+      await tester.pumpAndSettle();
+      expect(_button(tester, 'Fotoğraf ve adrese geç').onPressed, isNotNull);
+      service.feeConsent = const FixedPriceFeeConsent(version: 'v1', fee: 300, text: '300 TL ustada kalabilir');
+      await tester.tap(find.byTooltip('Artır'));
+      await tester.pumpAndSettle();
+      expect(_button(tester, 'Fotoğraf ve adrese geç').onPressed, isNull);
+      service.feeConsent = null;
+      await tester.tap(find.byTooltip('Azalt'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('fee_consent')), findsNothing);
+      expect(_button(tester, 'Fotoğraf ve adrese geç').onPressed, isNotNull);
+    });
+
     testWidgets('a late answer never replaces the total of the newer basket', (tester) async {
       final service = _FakeService();
       await _pump(tester, service, screen((_) {}));
@@ -254,8 +283,8 @@ void main() {
       await tester.pump();
       await tester.tap(find.byTooltip('Çıkar').last);
       await tester.pump();
-      service.pending.last.complete(500);
-      service.pending[service.pending.length - 2].complete(1000);
+      service.pending.last.complete((total: 500, feeConsent: null));
+      service.pending[service.pending.length - 2].complete((total: 1000, feeConsent: null));
       await tester.pumpAndSettle();
       expect(service.quotes.last, {'raf': 1});
       expect(find.textContaining('500'), findsOneWidget);
@@ -281,6 +310,10 @@ void main() {
             'Buca': ['Adatepe Mah.'],
             'Bornova': ['Erzene Mah.'],
           },
+          'Ankara': {
+            'Buca': ['Adatepe Mah.'],
+            'Bornova': ['Erzene Mah.'],
+          },
         }));
     tearDown(LocalityService.resetForTest);
 
@@ -295,7 +328,13 @@ void main() {
       expect(s.validateForSubmit(), isNull);
       s.district = 'Bornova';
       s.neighborhood = 'Erzene Mah.';
-      expect(s.validateStep(s.steps[2]), contains('Buca ilçesi için'));
+      expect(s.validateStep(s.steps[2]), contains('Ankara Buca için'));
+      // The same district name in another province is another place.
+      s
+        ..city = 'İzmir'
+        ..district = 'Buca'
+        ..neighborhood = 'Adatepe Mah.';
+      expect(s.validateStep(s.steps[2]), contains('Ankara Buca için'));
       expect(s.resolveJobUrgency(), JobUrgency.planli);
     });
 
