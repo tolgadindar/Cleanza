@@ -143,6 +143,7 @@ const { settleIyzicoCheckoutByToken, iyzicoPaymentCallback } = require('./iyzico
 const { advanceProviderWorkflow } = require('../marketplace/advance_provider_workflow');
 const closure = require('../marketplace/phase10_closure');
 const { confirmJobOtp } = require('./confirm_job_otp');
+const { adminRefundJobPayment } = require('./iyzico_reversal');
 const declaredSecrets = (fn) => (fn.__endpoint.secretEnvironmentVariables ?? []).map((s) => s.key);
 function giveSecretsOf(fn) {
     for (const key of SECRETS) {
@@ -269,6 +270,39 @@ async function payAndFinishWork() {
         strict_1.default.deepEqual(iyzicoCalls, []);
         strict_1.default.deepEqual(notices, []);
         strict_1.default.equal(job().status, 'payment_pending');
+    });
+    (0, node_test_1.it)('staff cancel a paid job and the customer gets everything back, once', async () => {
+        store.set('staff/ekip', { employmentStatus: 'active', isProtectedSuperAdmin: true });
+        store.set('staff/destek', { employmentStatus: 'active', roleTemplate: 'customer_support_agent' });
+        await strict_1.default.rejects(call(adminRefundJobPayment, 'ekip', { reason: 'deneme' }), /iade edilecek ödeme yok/);
+        await payAndFinishWork();
+        for (const uid of ['musteri', 'usta', 'destek']) {
+            await strict_1.default.rejects(call(adminRefundJobPayment, uid, { reason: 'deneme' }), { code: 'permission-denied' });
+        }
+        await strict_1.default.rejects(call(adminRefundJobPayment, 'ekip', {}), /nedenini/);
+        notices.length = 0;
+        await call(adminRefundJobPayment, 'ekip', { reason: 'deneme' });
+        strict_1.default.equal(job().status, 'cancelled');
+        strict_1.default.equal(job().paymentStage, 'refunded');
+        strict_1.default.equal(store.get('payments/pay1').state, 'cancelled');
+        strict_1.default.deepEqual(notices, [['musteri', 'Ödemeniz iade edildi']]);
+        await strict_1.default.rejects(call(adminRefundJobPayment, 'ekip', { reason: 'tekrar' }), /iade edilecek ödeme yok/);
+        strict_1.default.deepEqual(iyzicoCalls, ['retrieve', 'cancel']);
+        strict_1.default.deepEqual(released, []);
+    });
+    (0, node_test_1.it)('a refund that iyzico refused can be tried again, and money sent to the usta is never touched', async () => {
+        store.set('staff/ekip', { employmentStatus: 'active', isProtectedSuperAdmin: true });
+        await payAndFinishWork();
+        iyzicoCalls.push('cancel'); // the stand-in refuses from now on
+        await strict_1.default.rejects(call(adminRefundJobPayment, 'ekip', { reason: 'deneme' }), /tamamlanamadı/);
+        strict_1.default.equal(job().status, 'cancelled');
+        strict_1.default.equal(job().paymentStage === 'refunded', false);
+        strict_1.default.equal(store.get('payments/pay1').state, 'paid_held');
+        iyzicoCalls.length = 0;
+        await call(adminRefundJobPayment, 'ekip', { reason: 'deneme' });
+        strict_1.default.equal(job().paymentStage, 'refunded');
+        store.set('payments/pay1', { ...store.get('payments/pay1'), state: 'provider_release_approved' });
+        await strict_1.default.rejects(call(adminRefundJobPayment, 'ekip', { reason: 'deneme' }), /ustaya gönderilmiş/);
     });
     (0, node_test_1.it)('every function that closes a job can reach iyzico for the payout', () => {
         for (const fn of [confirmJobOtp, closure.adminForceCompleteJob]) {

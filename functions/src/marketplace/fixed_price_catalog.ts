@@ -286,7 +286,7 @@ export async function getPublicProviderProfileHandler(request: CallableRequest<J
     ),
     // Tells the usta whether customers see this page yet.
     customerOpen: own ? await openToCustomers() : true,
-    order: own ? null : await fixedPriceOrderOptions({ viewer, user, saved }),
+    order: own ? null : await fixedPriceOrderOptions({ viewer, viewerId: text(request.auth?.uid), user, saved }),
   };
 }
 
@@ -332,7 +332,7 @@ export async function getFixedPriceComparisonHandler(request: CallableRequest<Js
   if (!forTest) await recordPriceSearch({ jobId, city, district, providerIds: offers.map((offer) => offer.providerId) });
 
   const settings = (await db().collection('system_settings').doc('fixedPrices').get()).data() ?? {};
-  const ordering = isOrderable(jobId) && openOrderDistricts(settings, forTest, city, [district]).length > 0;
+  const ordering = isOrderable(jobId) && openOrderDistricts(settings, { id: text(request.auth?.uid), isTest: forTest }, city, [district]).length > 0;
   const userById = new Map(ustas.map((usta) => [usta.providerId, usta.user]));
   const answered = await Promise.all(offers.map(async (offer) => ({
     ...offer,

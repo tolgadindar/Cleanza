@@ -223,9 +223,15 @@ const text = (value: unknown): string => (typeof value === 'string' ? value.trim
 
 export const isOrderable = (id: string): boolean => Object.prototype.hasOwnProperty.call(ORDERABLE_JOBS, id);
 
-/** Two switches: customers may look (`customerOpen`) and may also order (`orderOpen`). */
-export function orderingOpen(settings: Json): boolean {
-  return settings.customerOpen === true && settings.orderOpen === true;
+/**
+ * Two switches: customers may look (`customerOpen`) and may also order
+ * (`orderOpen`). Before `orderOpen`, only the accounts named by uid in
+ * `orderTrialUids` can order: a real payment cannot be tried with a test account.
+ */
+export function orderingOpen(settings: Json, viewerId: string): boolean {
+  if (settings.customerOpen !== true) return false;
+  const trial = Array.isArray(settings.orderTrialUids) ? settings.orderTrialUids : [];
+  return settings.orderOpen === true || (viewerId !== '' && trial.includes(viewerId));
 }
 
 /**
@@ -235,22 +241,22 @@ export function orderingOpen(settings: Json): boolean {
  */
 export function openOrderDistricts(
   settings: Json,
-  viewerIsTest: boolean,
+  viewer: { id: string; isTest: boolean },
   city: string,
   served: readonly string[],
 ): string[] {
   // A test account tries the flow with a test usta before it opens.
-  if (viewerIsTest) return [...served];
-  if (!orderingOpen(settings)) return [];
+  if (viewer.isTest) return [...served];
+  if (!orderingOpen(settings, viewer.id)) return [];
   return withoutClosedPlaces(settings, city, served);
 }
 
 /**
  * What the customer agrees to apart from the order itself (owner decision
- * 2026-12-27). DRAFT wording: needs the owner's approval before ordering opens.
- * Change the version with the text.
+ * 2026-12-27; wording approved by the owner on 2027-01-01). A new wording needs
+ * a new approval and a new version.
  */
-export const FEE_CONSENT_VERSION = '2027-01-01-taslak';
+export const FEE_CONSENT_VERSION = '2027-01-01';
 export type FeeConsent = { version: string; fee: number; text: string };
 
 /** Null when the usta comes for free: then there is nothing to keep. */

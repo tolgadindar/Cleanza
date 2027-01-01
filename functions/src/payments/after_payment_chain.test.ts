@@ -152,6 +152,8 @@ const { advanceProviderWorkflow } = require('../marketplace/advance_provider_wor
 const closure = require('../marketplace/phase10_closure');
 const { confirmJobOtp } = require('./confirm_job_otp');
 
+const { adminRefundJobPayment } = require('./iyzico_reversal');
+
 const declaredSecrets = (fn: any): string[] =>
   (fn.__endpoint.secretEnvironmentVariables ?? []).map((s: { key: string }) => s.key);
 function giveSecretsOf(fn: any) {
@@ -289,6 +291,42 @@ describe('from the payment to the payout of a Halletsin job', () => {
     assert.deepEqual(iyzicoCalls, []);
     assert.deepEqual(notices, []);
     assert.equal(job().status, 'payment_pending');
+  });
+
+  it('staff cancel a paid job and the customer gets everything back, once', async () => {
+    store.set('staff/ekip', { employmentStatus: 'active', isProtectedSuperAdmin: true });
+    store.set('staff/destek', { employmentStatus: 'active', roleTemplate: 'customer_support_agent' });
+    await assert.rejects(call(adminRefundJobPayment, 'ekip', { reason: 'deneme' }), /iade edilecek ödeme yok/);
+    await payAndFinishWork();
+    for (const uid of ['musteri', 'usta', 'destek']) {
+      await assert.rejects(call(adminRefundJobPayment, uid, { reason: 'deneme' }), { code: 'permission-denied' });
+    }
+    await assert.rejects(call(adminRefundJobPayment, 'ekip', {}), /nedenini/);
+    notices.length = 0;
+    await call(adminRefundJobPayment, 'ekip', { reason: 'deneme' });
+    assert.equal(job().status, 'cancelled');
+    assert.equal(job().paymentStage, 'refunded');
+    assert.equal(store.get('payments/pay1')!.state, 'cancelled');
+    assert.deepEqual(notices, [['musteri', 'Ödemeniz iade edildi']]);
+    await assert.rejects(call(adminRefundJobPayment, 'ekip', { reason: 'tekrar' }), /iade edilecek ödeme yok/);
+    assert.deepEqual(iyzicoCalls, ['retrieve', 'cancel']);
+    assert.deepEqual(released, []);
+  });
+
+  it('a refund that iyzico refused can be tried again, and money sent to the usta is never touched', async () => {
+    store.set('staff/ekip', { employmentStatus: 'active', isProtectedSuperAdmin: true });
+    await payAndFinishWork();
+    iyzicoCalls.push('cancel'); // the stand-in refuses from now on
+    await assert.rejects(call(adminRefundJobPayment, 'ekip', { reason: 'deneme' }), /tamamlanamadı/);
+    assert.equal(job().status, 'cancelled');
+    assert.equal(job().paymentStage === 'refunded', false);
+    assert.equal(store.get('payments/pay1')!.state, 'paid_held');
+    iyzicoCalls.length = 0;
+    await call(adminRefundJobPayment, 'ekip', { reason: 'deneme' });
+    assert.equal(job().paymentStage, 'refunded');
+
+    store.set('payments/pay1', { ...store.get('payments/pay1'), state: 'provider_release_approved' });
+    await assert.rejects(call(adminRefundJobPayment, 'ekip', { reason: 'deneme' }), /ustaya gönderilmiş/);
   });
 
   it('every function that closes a job can reach iyzico for the payout', () => {

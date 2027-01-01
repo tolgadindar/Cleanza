@@ -49,7 +49,7 @@ class _CrmPaymentsScreenState extends State<CrmPaymentsScreen> {
     'initialization_pending' => ('Başlatılıyor', Colors.amber),
     'fraud_review' => ('Güvenlik incelemesi', Colors.orangeAccent),
     'failed' => ('Başarısız', Colors.redAccent),
-    'refunded' => ('İade edildi', Colors.blueGrey),
+    'refunded' || 'cancelled' => ('İade edildi', Colors.blueGrey),
     _ => (state.isEmpty ? 'Bilinmiyor' : state, AppTheme.secondaryGrey),
   };
 
@@ -58,7 +58,8 @@ class _CrmPaymentsScreenState extends State<CrmPaymentsScreen> {
       state == 'provider_release_approved' ||
       state == 'released' ||
       state == 'provider_paid' ||
-      state == 'refunded';
+      state == 'refunded' ||
+      state == 'cancelled';
 
   static String _money(dynamic minor) {
     final value = (minor is num ? minor.toDouble() : 0) / 100;
@@ -108,6 +109,34 @@ class _CrmPaymentsScreenState extends State<CrmPaymentsScreen> {
     } finally {
       if (mounted) setState(() => _busyPayment = null);
     }
+  }
+
+  /// Cancels a paid service job and gives the customer everything back.
+  Future<void> _refund(String jobId, String amount) async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => _RefundDialog(amount: amount),
+    );
+    if (reason == null || !mounted) return;
+    setState(() => _busyPayment = jobId);
+    String message;
+    try {
+      await _functions.httpsCallable('adminRefundJobPayment').call({
+        'jobId': jobId,
+        'reason': reason,
+      });
+      message = 'İş iptal edildi, ödemenin tamamı müşteriye iade edildi.';
+    } on FirebaseFunctionsException catch (e) {
+      message = e.message ?? 'İade yapılamadı.';
+    } catch (e) {
+      message = 'İade yapılamadı: $e';
+    }
+    if (!mounted) return;
+    _busyPayment = null;
+    _reload();
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _reconcile(String paymentId) async {
@@ -308,23 +337,93 @@ class _CrmPaymentsScreenState extends State<CrmPaymentsScreen> {
           ],
           if (state == 'paid_held' && jobId.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton.icon(
-                onPressed: busy ? null : () => _release(jobId),
-                icon: busy
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.send, size: 16),
-                label: const Text('Ustaya parayı gönder'),
-              ),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (CrmPermissionGuard.canRefundApprove(widget.staff))
+                  OutlinedButton.icon(
+                    onPressed: busy
+                        ? null
+                        : () => _refund(jobId, _money(p['grossMinor'])),
+                    icon: const Icon(Icons.undo, size: 16),
+                    label: const Text('İptal et ve parayı iade et'),
+                  ),
+                FilledButton.icon(
+                  onPressed: busy ? null : () => _release(jobId),
+                  icon: busy
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.send, size: 16),
+                  label: const Text('Ustaya parayı gönder'),
+                ),
+              ],
             ),
           ],
         ],
       ),
+    );
+  }
+}
+
+class _RefundDialog extends StatefulWidget {
+  const _RefundDialog({required this.amount});
+
+  final String amount;
+
+  @override
+  State<_RefundDialog> createState() => _RefundDialogState();
+}
+
+class _RefundDialogState extends State<_RefundDialog> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reason = _reason.text.trim();
+    return AlertDialog(
+      title: const Text('İşi iptal et ve parayı iade et'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'İş iptal edilir ve ${widget.amount} müşterinin kartına geri '
+            'gönderilir. Bu işlem geri alınamaz.',
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _reason,
+            maxLength: 500,
+            maxLines: 3,
+            minLines: 1,
+            decoration: const InputDecoration(labelText: 'İade nedeni'),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Vazgeç'),
+        ),
+        FilledButton(
+          onPressed: reason.isEmpty
+              ? null
+              : () => Navigator.pop(context, reason),
+          child: const Text('İptal et ve iade et'),
+        ),
+      ],
     );
   }
 }

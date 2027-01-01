@@ -226,29 +226,36 @@ exports.ORDERABLE_JOBS = {
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 const isOrderable = (id) => Object.prototype.hasOwnProperty.call(exports.ORDERABLE_JOBS, id);
 exports.isOrderable = isOrderable;
-/** Two switches: customers may look (`customerOpen`) and may also order (`orderOpen`). */
-function orderingOpen(settings) {
-    return settings.customerOpen === true && settings.orderOpen === true;
+/**
+ * Two switches: customers may look (`customerOpen`) and may also order
+ * (`orderOpen`). Before `orderOpen`, only the accounts named by uid in
+ * `orderTrialUids` can order: a real payment cannot be tried with a test account.
+ */
+function orderingOpen(settings, viewerId) {
+    if (settings.customerOpen !== true)
+        return false;
+    const trial = Array.isArray(settings.orderTrialUids) ? settings.orderTrialUids : [];
+    return settings.orderOpen === true || (viewerId !== '' && trial.includes(viewerId));
 }
 /**
  * The districts of the usta's province where this viewer can order; empty =
  * closed. A district opens by itself: an usta who wrote a price and a service
  * fee for it is enough. Staff close a place with `closedPlaces`.
  */
-function openOrderDistricts(settings, viewerIsTest, city, served) {
+function openOrderDistricts(settings, viewer, city, served) {
     // A test account tries the flow with a test usta before it opens.
-    if (viewerIsTest)
+    if (viewer.isTest)
         return [...served];
-    if (!orderingOpen(settings))
+    if (!orderingOpen(settings, viewer.id))
         return [];
     return (0, fixed_price_places_1.withoutClosedPlaces)(settings, city, served);
 }
 /**
  * What the customer agrees to apart from the order itself (owner decision
- * 2026-12-27). DRAFT wording: needs the owner's approval before ordering opens.
- * Change the version with the text.
+ * 2026-12-27; wording approved by the owner on 2027-01-01). A new wording needs
+ * a new approval and a new version.
  */
-exports.FEE_CONSENT_VERSION = '2027-01-01-taslak';
+exports.FEE_CONSENT_VERSION = '2027-01-01';
 /** Null when the usta comes for free: then there is nothing to keep. */
 function feeConsentFor(fee) {
     if (fee <= 0)
