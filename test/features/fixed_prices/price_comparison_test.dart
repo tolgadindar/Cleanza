@@ -203,7 +203,7 @@ void main() {
   });
 
   testWidgets('the home page lists the ustas of the district only while prices are open', (tester) async {
-    Future<void> pump(_FakeService service, CustomerPlace? place) async {
+    Future<void> pump(_FakeService service, CustomerPlace? place, {bool cta = true}) async {
       await tester.pumpWidget(ProviderScope(
         key: UniqueKey(),
         overrides: [
@@ -212,7 +212,12 @@ void main() {
           for (final id in ['a', 'b']) providerReviewsProvider(id).overrideWith((ref) => Stream.value(const [])),
         ],
         child: MaterialApp(
-          home: Scaffold(body: SingleChildScrollView(child: HomePriceList(place: place, onSeeAll: () {}))),
+          home: Scaffold(body: SingleChildScrollView(
+            child: Column(children: [
+              if (cta) Consumer(builder: (_, ref, __) => Text(priceCtaText(ref, place))),
+              HomePriceList(place: place, onSeeAll: () {}),
+            ]),
+          )),
         ),
       ));
       await tester.pumpAndSettle();
@@ -220,14 +225,17 @@ void main() {
 
     const buca = (city: 'İzmir', district: 'Buca');
     for (final closed in [_FakeService(open: false), _FakeService(fail: true)]) {
-      await pump(closed, buca);
+      await pump(closed, buca, cta: false);
       expect(find.byType(Text), findsNothing);
     }
     await pump(_FakeService(), buca);
     expect(find.text('Buca usta fiyatları'), findsOneWidget);
+    expect(find.textContaining('fiyatları hazır'), findsOneWidget);
     expect(find.text('Bütün fiyatları gör (2 usta)'), findsOneWidget);
     await pump(_FakeService(), (city: 'İzmir', district: 'Çeşme'));
     expect(find.text('Çeşme henüz açılmadı'), findsOneWidget);
+    // No promise of prices where there are none.
+    expect(find.textContaining('fiyatları hazır'), findsNothing);
     await pump(_FakeService(), null);
     expect(find.text('İlçe seç, fiyatları gör'), findsOneWidget);
   });
