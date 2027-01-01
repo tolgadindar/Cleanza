@@ -13,8 +13,11 @@ Kullanıcı adları (handle) değişmiyor; yalnızca görünen ad ve metinler.
 | YouTube | **Yapıldı**: kanal adı "Cleanza Company" + yeni açıklama yayınlandı |
 | TikTok | **Yapıldı**: ad "Cleanza Company" + yeni biyografi (80/80) yayında |
 
+> 1 Ocak 2027, Tolga: "tüm platformlarda izmir ile ilgili yazıları kaldıralım". Aşağıdaki metinlerde şehir adı yok;
+> platformlardaki metinler elle değişene kadar eski hâliyle durur.
+
 ## Facebook sayfası
-- **Biyografi (yapıldı):** `Cleanza Company: Cleanzala, hallolsun. Doğrulanmış usta, kayıtlı iş, iş bitince ödeme. İzmir`
+- **Biyografi (yeni metin):** `Cleanza Company: Cleanzala, hallolsun. Doğrulanmış usta, kayıtlı iş, iş bitince ödeme.`
 - **Sayfa adı:** Facebook'ta sayfa adı değişikliği Meta incelemesinden geçer ve kısa
   süre tekrar değiştirilemez. Facebook > Sayfa > Ayarlar > Sayfa bilgileri > Ad
   > `Cleanza Company`. Yeni alan adı alındığında birlikte yapman uygun olur.
@@ -22,12 +25,12 @@ Kullanıcı adları (handle) değişmiyor; yalnızca görünen ad ve metinler.
   için `Cleanzala, hallolsun.` + kanıt satırı kullan (tasarım gerekir).
 
 ## Instagram (@cleanza.com.tr)
-- **Biyografi (yapıldı, 146/150):**
+- **Biyografi (yeni metin):**
   ```
   Cleanzala, hallolsun.
   Tesisat • Elektrik • Klima • Boya • Tadilat • Temizlik
   Doğrulanmış usta, kayıtlı iş, iş bitince ödeme
-  İzmir • 0544 199 50 35
+  0544 199 50 35
   ```
 - **Görünen ad şu an "Cleanza | Temizlik ve Usta".** Mobil uygulamadan Profili düzenle >
   Ad > `Cleanza Company` (14 günde en fazla iki kez değiştirilebilir).
@@ -37,22 +40,22 @@ Kullanıcı adları (handle) değişmiyor; yalnızca görünen ad ve metinler.
 
 ## TikTok (@cleanzaturkiye)
 - **Ad:** `Cleanza Company`
-- **Biyografi (yapıldı, 80/80):**
+- **Biyografi (yeni metin):**
   ```
   Cleanzala, hallolsun.
   Tesisat•Elektrik•Klima•Boya•Tadilat
-  İzmir | cleanza.com.tr
+  cleanza.com.tr
   ```
 - İsim 7 günde bir değiştirilebilir (bu hafta kullanıldı).
 
 ## LinkedIn (şirket sayfası)
 - **Ad:** `Cleanza Company`
 - **Slogan (69/120):** `Cleanzala, hallolsun. Doğrulanmış usta, kayıtlı iş, iş bitince ödeme.`
-- **Hakkında:** `Cleanza Company, İzmir'de ev ve işyeri hizmetlerini doğrulanmış ustalarla buluşturan bir platformdur. Her iş kayıtlıdır: önce/sonra fotoğraf, onaylı fiyat ve iş bitince serbest kalan ödeme. Cleanzala, hallolsun.`
+- **Hakkında:** `Cleanza Company, ev ve işyeri hizmetlerini doğrulanmış ustalarla buluşturan bir platformdur. Her iş kayıtlıdır: önce/sonra fotoğraf, onaylı fiyat ve iş bitince serbest kalan ödeme. Cleanzala, hallolsun.`
 
 ## YouTube kanalı
 - **Kanal adı:** `Cleanza Company`
-- **Açıklama:** `Cleanza Company: Cleanzala, hallolsun. Doğrulanmış usta, kayıtlı iş, iş bitince ödeme. İzmir. cleanza.com.tr`
+- **Açıklama:** `Cleanza Company: Cleanzala, hallolsun. Doğrulanmış usta, kayıtlı iş, iş bitince ödeme. cleanza.com.tr`
 - Video açıklamalarının ilk satırı: slogan + bağlantı.
 
 ## Kurallar

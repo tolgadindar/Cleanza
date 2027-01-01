@@ -161,7 +161,7 @@ void main() {
     );
     await tester.tap(find.text('Zonguldak').last);
     await tester.pumpAndSettle();
-    expect(find.textContaining('il il açıyoruz'), findsOneWidget);
+    expect(find.textContaining('fiyatını yazan onaylı usta olunca'), findsOneWidget);
     await tester.ensureVisible(find.text('Merkez'));
     await _tap(tester, 'Merkez');
     expect(find.text('1/5 ilçe seçildi'), findsOneWidget);

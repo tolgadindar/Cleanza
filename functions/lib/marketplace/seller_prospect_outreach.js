@@ -60,11 +60,12 @@ exports.SELLER_PROSPECT_SHORT_LINK = 'https://cleanza-app-35ca2.web.app/s';
  * What Elif says, word for word as the owner approved it on 2026-12-12
  * ("Evet, onaylıyorum": the short 4-sentence opening that hands interested
  * firms to a person). The SMS is the one approved on 2026-12-11, the İstanbul
- * and Ankara pitch on 2026-12-30. Change any of them only with a new approval.
+ * and Ankara pitch on 2026-12-30; on 2027-01-01 the owner had "İzmir'de" taken out
+ * of the general pitch. Change any of them only with a new approval.
  */
 exports.SELLER_PROSPECT_TEXTS = {
     opening: "Merhaba, ben Cleanza'nın yapay zekâ asistanı Elif. {firma} ile mi görüşüyorum? Yarım dakikanızı alabilir miyim?",
-    pitch: "Cleanza, İzmir'de dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri.",
+    pitch: "Cleanza, dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri.",
     pitchIstanbul: "Cleanza, dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri. İstanbul'da satıcı ağımızı yeni kuruyoruz.",
     pitchAnkara: "Cleanza, dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri. Ankara'da satıcı ağımızı yeni kuruyoruz.",
     callbackQuestion: 'Ayrıntıyı yetkili arkadaşımız kısaca anlatsın isteriz; sizi aramasında sakınca var mı?',

@@ -321,6 +321,6 @@ describe('texts and wiring', () => {
     }
     const hosting = JSON.parse(readFileSync(resolve(root, 'firebase.json'), 'utf8')).hosting as Doc[];
     const landing = hosting.find((h) => h.target === 'landing') as Doc;
-    assert.deepEqual((landing.redirects as Doc[]).map((r) => r.source), ['/t', '/takip', '/indir']);
+    assert.deepEqual((landing.redirects as Doc[]).map((r) => r.source), ['/t', '/takip', '/indir', '/izmir/konak-elektrik-ustasi', '/izmir/konak-tadilat-ustasi']);
   });
 });

@@ -569,7 +569,7 @@ class _CrmMarketLocationsScreenState extends State<CrmMarketLocationsScreen> {
         Padding(
           padding: const EdgeInsets.all(12),
           child: Text(
-            'Türkiye il yönetimi: $_provinceCount il • İzmir pilotu: ${_pilot?.cleanJobsCompleted ?? 0} / ${_pilot?.targetCleanJobs ?? 20} temiz iş',
+            'Türkiye il yönetimi: $_provinceCount il • Pilot: ${_pilot?.cleanJobsCompleted ?? 0} / ${_pilot?.targetCleanJobs ?? 20} temiz iş',
             style: TextStyle(
               color: AppTheme.textCream,
               fontWeight: FontWeight.w600,
