@@ -2,7 +2,7 @@
  * Where may a customer ad run? (owner, 1 Jan 2027: ads follow the ustas and
  * are checked every week.)
  *
- * Opening a category takes one usta (marketplace/usta_opening.ts). Paying for
+ * Opening a category takes one usta with a price (marketplace/usta_opening.ts). Paying for
  * customers takes more: a second usta in the province, so that a request does
  * not hang on one person, and requests that do get offers. The map is computed
  * every morning. It is mailed on Mondays, and on any other day only when a
@@ -26,8 +26,8 @@ import {
   OPENING_CATEGORIES,
   OpeningUsta,
   ustaOpeningEnabled,
+  worksIn,
 } from '../marketplace/usta_opening';
-import { isEligibleNormalProvider, providerHasAnyCategory } from '../marketplace/provider_match_helpers';
 import { sendEmailNotification } from '../notifications/email_provider';
 import { NOTIFICATION_EMAIL_SECRETS } from '../notifications/notification_secrets';
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
@@ -43,16 +43,18 @@ const LATEST_DOC = 'reklam-haritasi-son';
 export type AdRow = {
   city: string;
   categoryId: string;
-  /** Districts an usta who can bid has chosen. */
+  /** Districts priced by an usta who can take a job. */
   districts: string[];
-  /** Different ustas who can bid, over the whole province. */
+  /** Different ustas with a price who can take a job, over the whole province. */
   ready: number;
-  /** Approved, but cannot bid before their IBAN and tax details are in. */
+  /** Priced, but cannot take a job before their IBAN and tax details are in. */
   waitingForFinance: number;
+  /** Approved for the category in this province, but no price for it. */
+  waitingForPrice: number;
   requests: number;
   unanswered: number;
   ads: boolean;
-  why: 'ok' | 'one_usta' | 'no_ready_usta' | 'no_site_visit' | 'by_hand' | 'unanswered';
+  why: 'ok' | 'one_usta' | 'no_price' | 'no_ready_usta' | 'no_site_visit' | 'by_hand' | 'unanswered';
 };
 
 export type DemandRow = { city: string; categoryId: string; requests: number; unanswered: number };
@@ -79,11 +81,17 @@ export function demandOf(jobs: Json[], nowMs: number): DemandRow[] {
   return [...rows.values()];
 }
 
+/** province|district pairs an usta chose or priced. */
+function districtsOf(usta: OpeningUsta): Set<string> {
+  const priced = (usta.priced?.districts ?? []).map((district) => `${usta.priced?.city}|${district}`);
+  return new Set([...chosenDistricts(usta), ...priced]);
+}
+
 /** One row per province and category that has an approved usta. */
 export function buildAdMap(ustas: OpeningUsta[], demand: DemandRow[] = []): AdRow[] {
   const places = new Map<string, Set<string>>();
   for (const usta of ustas) {
-    for (const pair of chosenDistricts(usta)) {
+    for (const pair of districtsOf(usta)) {
       const [city, district] = pair.split('|');
       places.set(city, (places.get(city) ?? new Set()).add(district));
     }
@@ -91,26 +99,26 @@ export function buildAdMap(ustas: OpeningUsta[], demand: DemandRow[] = []): AdRo
   const rows: AdRow[] = [];
   for (const [city, districts] of places) {
     for (const categoryId of Object.keys(OPENING_CATEGORIES)) {
+      const workers = ustas.filter(
+        (u) => worksIn(u, categoryId) && [...districtsOf(u)].some((pair) => pair.startsWith(`${city}|`)),
+      );
+      if (workers.length === 0) continue;
       const cells = [...districts].map((district) => ({
         district,
         cell: coverageOf(ustas, { city, district, categoryId }),
       }));
-      if (!cells.some(({ cell }) => cell.approved > 0)) continue;
-      const workers = ustas.filter(
-        (u) =>
-          u.isTestAccount !== true &&
-          u.isTestData !== true &&
-          isEligibleNormalProvider(u) &&
-          providerHasAnyCategory(u, [categoryId]) &&
-          [...chosenDistricts(u)].some((pair) => pair.startsWith(`${city}|`)),
+      const priced = workers.filter(
+        ({ priced: p }) => p?.city === city && p.districts.length > 0 && p.serviceIds.includes(categoryId),
       );
-      const ready = workers.filter((u) => u.financeComplete).length;
+      const ready = priced.filter((u) => u.financeComplete).length;
       const open = cells.filter(({ cell }) => cell.open).map(({ district }) => district);
       const asked = demand.find((d) => d.city === city && d.categoryId === categoryId);
       const requests = asked?.requests ?? 0;
       const unanswered = asked?.unanswered ?? 0;
       const why: AdRow['why'] =
-        ready === 0
+        priced.length === 0
+          ? 'no_price'
+          : ready === 0
           ? 'no_ready_usta'
           : open.length === 0
             ? cells.some(({ cell }) => cell.ready > 0 && cell.siteVisitCovered)
@@ -126,7 +134,8 @@ export function buildAdMap(ustas: OpeningUsta[], demand: DemandRow[] = []): AdRo
         categoryId,
         districts: open.sort((a, b) => a.localeCompare(b, 'tr')),
         ready,
-        waitingForFinance: workers.length - ready,
+        waitingForFinance: priced.length - ready,
+        waitingForPrice: workers.length - priced.length,
         requests,
         unanswered,
         ads: why === 'ok',
@@ -181,8 +190,9 @@ export function mustStopSomething(change: AdMapChange): boolean {
 
 const WHY_TEXT: Record<AdRow['why'], string> = {
   ok: 'reklam verilebilir',
-  one_usta: 'tek usta var, ikinci usta bulunmadan reklam verilmez',
-  no_ready_usta: 'onaylı usta var ama IBAN/vergi bilgisi eksik, teklif veremiyor',
+  one_usta: 'fiyat girmiş tek usta var, ikincisi fiyat girmeden reklam verilmez',
+  no_price: 'onaylı usta var ama fiyat girmemiş',
+  no_ready_usta: 'fiyat girmiş usta var ama IBAN/vergi bilgisi eksik, iş alamıyor',
   no_site_visit: 'keşfe gidecek kimse yok',
   by_hand: 'yetki belgesi işe göre bakılıyor, kendiliğinden açılmaz',
   unanswered: 'son 28 günde taleplerin çoğu teklifsiz kaldı, önce bu çözülmeli',
@@ -222,7 +232,7 @@ export function formatAdMap(params: {
   lines.push('');
   section(
     'USTA VAR, REKLAM VERİLMEZ',
-    rows.filter((r) => !r.ads).map((r) => `${r.city}, ${label(r.categoryId)}: ${WHY_TEXT[r.why]}`),
+    rows.filter((r) => !r.ads).map((r) => `${r.city}, ${label(r.categoryId)}: ${WHY_TEXT[r.why]}${r.waitingForPrice > 0 ? ` (fiyat girmeyen ${r.waitingForPrice} usta)` : ''}`),
   );
   section(
     'SON 28 GÜNDE USTA BAŞVURUSU',
@@ -232,7 +242,7 @@ export function formatAdMap(params: {
   );
   lines.push(
     openingOn
-      ? 'Otomatik açılış: AÇIK. Ustası olan ilçe ve kategori kendiliğinden talep alıyor.'
+      ? 'Otomatik açılış: AÇIK. Fiyat girmiş ustası olan ilçe ve kategori kendiliğinden talep alıyor.'
       : 'Otomatik açılış: KAPALI. Elle açılmamış illerde müşteri talep açamaz, oraya müşteri reklamı vermeyin.',
   );
   return {

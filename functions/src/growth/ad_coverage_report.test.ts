@@ -5,7 +5,7 @@ import type { OpeningUsta } from '../marketplace/usta_opening';
 import { buildAdMap, compareAdMaps, demandOf, formatAdMap, mustStopSomething, onlyReachable } from './ad_coverage_report';
 
 function usta(uid: string, over: Record<string, unknown> = {}): OpeningUsta {
-  return {
+  const user = {
     uid,
     providerStatus: 'approved',
     isProviderApproved: true,
@@ -14,7 +14,9 @@ function usta(uid: string, over: Record<string, unknown> = {}): OpeningUsta {
     categoryIds: ['elektrik'],
     financeComplete: true,
     ...over,
-  } as OpeningUsta;
+  };
+  const priced = { city: user.serviceCity, districts: user.serviceDistricts, serviceIds: user.categoryIds };
+  return { priced, ...user } as unknown as OpeningUsta;
 }
 const bursa = (rows: ReturnType<typeof buildAdMap>) => rows.find((r) => r.city === 'Bursa' && r.categoryId === 'elektrik');
 const two = [usta('a'), usta('b', { serviceDistricts: ['Osmangazi'] })];
@@ -31,6 +33,13 @@ describe('where an ad may run', () => {
     const row = bursa(buildAdMap([usta('a'), usta('t', { isTestAccount: true }), usta('c', { financeComplete: false })]));
     assert.deepEqual([row?.ready, row?.waitingForFinance, row?.ads], [1, 1, false]);
     assert.equal(bursa(buildAdMap([usta('c', { financeComplete: false })]))?.why, 'no_ready_usta');
+  });
+
+  it('an usta without a price is named, and brings no ad', () => {
+    const row = bursa(buildAdMap([usta('a', { priced: null }), usta('b', { priced: null })]));
+    assert.deepEqual([row?.why, row?.ready, row?.waitingForPrice, row?.ads], ['no_price', 0, 2, false]);
+    const mixed = bursa(buildAdMap([usta('a'), usta('b', { priced: null })]));
+    assert.deepEqual([mixed?.why, mixed?.waitingForPrice], ['one_usta', 1]);
   });
 
   it('says why work with a site visit or a licence is left out', () => {

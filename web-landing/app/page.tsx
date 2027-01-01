@@ -106,8 +106,8 @@ export default async function HomePage() {
           </h2>
           <p className="max-w-2xl text-base text-white/85 sm:text-lg">
             Cleanza, bağımsız ustalar ile müşterileri buluşturan bir teknoloji platformudur.
-            Türkiye genelinde büyüyoruz: usta başvurusunu 81 ilden alıyoruz, ilçende onaylı usta
-            olunca o hizmet açılır.
+            Türkiye genelinde büyüyoruz: usta başvurusunu 81 ilden alıyoruz, ilçende fiyatını
+            yazan usta olunca o hizmet açılır.
           </p>
           <div className="flex flex-wrap gap-3">
             <CtaButton href={APP_LINKS.guestJobStart} trackingRole="customer">
@@ -220,7 +220,7 @@ export default async function HomePage() {
               },
               {
                 title: "Ustası olan ilçe açılır",
-                desc: "Usta başvurusu Türkiye'nin her ilinden alınır. Bir hizmet, o ilçede çalışan onaylı usta olunca müşteriye açılır.",
+                desc: "Usta başvurusu Türkiye'nin her ilinden alınır. Bir hizmet, o ilçe için fiyatını yazan onaylı usta olunca müşteriye açılır.",
               },
             ].map((item) => (
               <div key={item.title} className="rounded-2xl border border-white/10 bg-white/5 p-4">
@@ -331,7 +331,7 @@ export default async function HomePage() {
           <CtaButton href={APP_LINKS.priceResearch} trackingRole="pricing">Uygulamada Fiyat Araştır</CtaButton>
         </Section>
         <Section title="Hizmet bölgeleri" id="pilot">
-          <p><strong>Türkiye genelinde</strong> büyüyoruz. Bir ilçede onaylı usta olunca o hizmet orada açılır.</p>
+          <p><strong>Türkiye genelinde</strong> büyüyoruz. Bir ilçe için fiyatını yazan usta olunca o hizmet orada açılır.</p>
           <p className="text-sm text-white/70">{PILOT_DISCLAIMER}</p>
           <Link href="/hizmet-bolgeleri" className="inline-block font-semibold text-[var(--accent)] hover:underline">
             Bölge detayları →

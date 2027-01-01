@@ -24,6 +24,7 @@ exports.orderDescription = orderDescription;
 const https_1 = require("firebase-functions/v2/https");
 const fixed_price_jobs_1 = require("./fixed_price_jobs");
 const fixed_price_core_1 = require("./fixed_price_core");
+const fixed_price_places_1 = require("./fixed_price_places");
 exports.MAX_ORDER_QUANTITY = 10;
 /** The usta answers in this time, or the order closes by itself. */
 exports.USTA_ANSWER_MS = 24 * 60 * 60 * 1000;
@@ -156,8 +157,7 @@ function orderingOpen(settings) {
 /**
  * The districts of the usta's province where this viewer can order; empty =
  * closed. A district opens by itself: an usta who wrote a price and a service
- * fee for it is enough. Staff close a place with `closedPlaces`, "Ankara" or
- * "Ankara|Merkez": a district name alone exists in several provinces.
+ * fee for it is enough. Staff close a place with `closedPlaces`.
  */
 function openOrderDistricts(settings, viewerIsTest, city, served) {
     // A test account tries the flow with a test usta before it opens.
@@ -165,8 +165,7 @@ function openOrderDistricts(settings, viewerIsTest, city, served) {
         return [...served];
     if (!orderingOpen(settings))
         return [];
-    const closed = new Set(Array.isArray(settings.closedPlaces) ? settings.closedPlaces.map(text) : []);
-    return closed.has(city) ? [] : served.filter((district) => !closed.has(`${city}|${district}`));
+    return (0, fixed_price_places_1.withoutClosedPlaces)(settings, city, served);
 }
 /**
  * What the customer agrees to apart from the order itself (owner decision

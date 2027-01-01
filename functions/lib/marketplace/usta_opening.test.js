@@ -7,9 +7,11 @@ exports.usta = usta;
 const strict_1 = __importDefault(require("node:assert/strict"));
 const node_test_1 = require("node:test");
 const https_1 = require("firebase-functions/v2/https");
+const fixed_price_places_1 = require("./fixed_price_places");
 const usta_opening_1 = require("./usta_opening");
+/** Priced for the chosen districts and categories unless `priced` says otherwise. */
 function usta(over = {}) {
-    return {
+    const user = {
         uid: 'u1',
         providerStatus: 'approved',
         isProviderApproved: true,
@@ -20,10 +22,26 @@ function usta(over = {}) {
         financeComplete: true,
         ...over,
     };
+    const priced = { city: user.serviceCity, districts: user.serviceDistricts, serviceIds: user.categoryIds };
+    return { priced, ...user };
 }
 const at = (district, categoryId = 'elektrik', city = 'İstanbul') => ({ city, district, categoryId });
-(0, node_test_1.describe)('the districts an usta chose', () => {
-    (0, node_test_1.it)('one usta opens the chosen district only, not the province', () => {
+(0, node_test_1.describe)('the districts an usta priced', () => {
+    (0, node_test_1.it)('an usta without a price opens nothing', () => {
+        const cell = (0, usta_opening_1.coverageOf)([usta({ priced: null })], at('Kadıköy'));
+        strict_1.default.deepEqual([cell.priced, cell.ready, cell.open], [0, 0, false]);
+    });
+    (0, node_test_1.it)('the priced district counts, not the chosen one', () => {
+        const priced = { city: 'İstanbul', districts: ['Fatih'], serviceIds: ['elektrik'] };
+        strict_1.default.equal((0, usta_opening_1.coverageOf)([usta({ priced })], at('Kadıköy')).open, false);
+        strict_1.default.equal((0, usta_opening_1.coverageOf)([usta({ priced })], at('Fatih')).open, true);
+    });
+    (0, node_test_1.it)('a price for one service does not open another the usta also offers', () => {
+        const u = usta({ categoryIds: ['elektrik', 'montaj'], priced: { city: 'İstanbul', districts: ['Kadıköy'], serviceIds: ['montaj'] } });
+        strict_1.default.equal((0, usta_opening_1.coverageOf)([u], at('Kadıköy')).open, false);
+        strict_1.default.equal((0, usta_opening_1.coverageOf)([u], at('Kadıköy', 'montaj')).open, true);
+    });
+    (0, node_test_1.it)('one usta opens the priced district only, not the province', () => {
         strict_1.default.equal((0, usta_opening_1.coverageOf)([usta()], at('Kadıköy')).open, true);
         strict_1.default.equal((0, usta_opening_1.coverageOf)([usta()], at('Fatih')).open, false);
         strict_1.default.equal((0, usta_opening_1.coverageOf)([usta()], at('Kadıköy', 'temizlik')).open, false);
@@ -36,7 +54,9 @@ const at = (district, categoryId = 'elektrik', city = 'İstanbul') => ({ city, d
         strict_1.default.equal((0, usta_opening_1.chosenDistricts)(u).size, 0);
     });
     (0, node_test_1.it)('old district names and missing Turkish letters are read as today', () => {
-        const u = usta({ serviceCity: 'Ankara', serviceDistricts: ['Kazan'], serviceAreas: [] });
+        const priced = (0, fixed_price_places_1.pricedPlaces)({ ...usta(), userType: 'provider' }, { city: 'ankara', prices: { avize_takma: 500 }, fees: { Kazan: 0 } }, 0);
+        strict_1.default.deepEqual(priced, { city: 'Ankara', districts: ['Kahramankazan'], serviceIds: ['elektrik'] });
+        const u = usta({ priced });
         strict_1.default.equal((0, usta_opening_1.coverageOf)([u], at('Kahramankazan', 'electric', 'ankara')).open, true);
     });
     (0, node_test_1.it)('the same district name in another province stays closed', () => {
@@ -50,7 +70,7 @@ const at = (district, categoryId = 'elektrik', city = 'İstanbul') => ({ city, d
     });
     (0, node_test_1.it)('not one who cannot bid: no IBAN, suspended, switched off', () => {
         const cell = (0, usta_opening_1.coverageOf)([usta({ financeComplete: false })], at('Kadıköy'));
-        strict_1.default.deepEqual([cell.approved, cell.ready, cell.open], [1, 0, false]);
+        strict_1.default.deepEqual([cell.priced, cell.ready, cell.open], [1, 0, false]);
         strict_1.default.equal((0, usta_opening_1.coverageOf)([usta({ providerStatus: 'suspended' })], at('Kadıköy')).open, false);
         strict_1.default.equal((0, usta_opening_1.coverageOf)([usta({ isActive: false })], at('Kadıköy')).open, false);
     });
@@ -64,6 +84,27 @@ const at = (district, categoryId = 'elektrik', city = 'İstanbul') => ({ city, d
     });
     (0, node_test_1.it)('licensed work never opens by itself', () => {
         strict_1.default.equal((0, usta_opening_1.coverageOf)([usta({ categoryIds: ['pest_control'] })], at('Kadıköy', 'pest_control')).open, false);
+    });
+});
+(0, node_test_1.describe)('the price list behind it', () => {
+    const user = { ...usta(), userType: 'provider' };
+    const list = { city: 'İstanbul', prices: { avize_takma: 500 }, fees: { Kadıköy: 100 } };
+    const at60 = { confirmedAt: { toMillis: () => 0 } };
+    const day = 24 * 60 * 60 * 1000;
+    (0, node_test_1.it)('needs an approved usta, a job price and a district', () => {
+        strict_1.default.deepEqual((0, fixed_price_places_1.pricedPlaces)(user, list, 0)?.districts, ['Kadıköy']);
+        strict_1.default.equal((0, fixed_price_places_1.pricedPlaces)(user, undefined, 0), null);
+        strict_1.default.equal((0, fixed_price_places_1.pricedPlaces)(user, { ...list, prices: {} }, 0), null);
+        strict_1.default.equal((0, fixed_price_places_1.pricedPlaces)(user, { ...list, fees: {} }, 0), null);
+        strict_1.default.equal((0, fixed_price_places_1.pricedPlaces)({ ...user, providerStatus: 'pending', isProviderApproved: false }, list, 0), null);
+    });
+    (0, node_test_1.it)('closes again when nobody confirmed it for 60 days', () => {
+        strict_1.default.notEqual((0, fixed_price_places_1.pricedPlaces)(user, { ...list, ...at60 }, 59 * day), null);
+        strict_1.default.equal((0, fixed_price_places_1.pricedPlaces)(user, { ...list, ...at60 }, 61 * day), null);
+    });
+    (0, node_test_1.it)('leaves out a place staff closed', () => {
+        strict_1.default.deepEqual((0, fixed_price_places_1.withoutClosedPlaces)({ closedPlaces: ['İstanbul|Fatih'] }, 'İstanbul', ['Fatih', 'Kadıköy']), ['Kadıköy']);
+        strict_1.default.deepEqual((0, fixed_price_places_1.withoutClosedPlaces)({ closedPlaces: ['İstanbul'] }, 'İstanbul', ['Kadıköy']), []);
     });
 });
 (0, node_test_1.describe)('the gate', () => {

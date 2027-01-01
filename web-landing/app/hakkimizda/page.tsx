@@ -27,7 +27,7 @@ export default function HakkimizdaPage() {
       <section>
         <h2 className="text-xl font-semibold text-white">Hizmet bölgeleri</h2>
         <p className="mt-3 text-white/85">
-          <strong>Türkiye genelinde</strong> büyüyoruz. Bir ilçede onaylı usta olunca o hizmet orada açılır. {PILOT_DISCLAIMER}
+          <strong>Türkiye genelinde</strong> büyüyoruz. Bir ilçe için fiyatını yazan usta olunca o hizmet orada açılır. {PILOT_DISCLAIMER}
         </p>
       </section>
 

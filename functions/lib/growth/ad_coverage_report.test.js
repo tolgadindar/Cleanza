@@ -7,7 +7,7 @@ const strict_1 = __importDefault(require("node:assert/strict"));
 const node_test_1 = require("node:test");
 const ad_coverage_report_1 = require("./ad_coverage_report");
 function usta(uid, over = {}) {
-    return {
+    const user = {
         uid,
         providerStatus: 'approved',
         isProviderApproved: true,
@@ -17,6 +17,8 @@ function usta(uid, over = {}) {
         financeComplete: true,
         ...over,
     };
+    const priced = { city: user.serviceCity, districts: user.serviceDistricts, serviceIds: user.categoryIds };
+    return { priced, ...user };
 }
 const bursa = (rows) => rows.find((r) => r.city === 'Bursa' && r.categoryId === 'elektrik');
 const two = [usta('a'), usta('b', { serviceDistricts: ['Osmangazi'] })];
@@ -31,6 +33,12 @@ const two = [usta('a'), usta('b', { serviceDistricts: ['Osmangazi'] })];
         const row = bursa((0, ad_coverage_report_1.buildAdMap)([usta('a'), usta('t', { isTestAccount: true }), usta('c', { financeComplete: false })]));
         strict_1.default.deepEqual([row?.ready, row?.waitingForFinance, row?.ads], [1, 1, false]);
         strict_1.default.equal(bursa((0, ad_coverage_report_1.buildAdMap)([usta('c', { financeComplete: false })]))?.why, 'no_ready_usta');
+    });
+    (0, node_test_1.it)('an usta without a price is named, and brings no ad', () => {
+        const row = bursa((0, ad_coverage_report_1.buildAdMap)([usta('a', { priced: null }), usta('b', { priced: null })]));
+        strict_1.default.deepEqual([row?.why, row?.ready, row?.waitingForPrice, row?.ads], ['no_price', 0, 2, false]);
+        const mixed = bursa((0, ad_coverage_report_1.buildAdMap)([usta('a'), usta('b', { priced: null })]));
+        strict_1.default.deepEqual([mixed?.why, mixed?.waitingForPrice], ['one_usta', 1]);
     });
     (0, node_test_1.it)('says why work with a site visit or a licence is left out', () => {
         const why = (categoryId) => (0, ad_coverage_report_1.buildAdMap)([usta('a', { categoryIds: [categoryId] }), usta('b', { categoryIds: [categoryId] })])[0].why;

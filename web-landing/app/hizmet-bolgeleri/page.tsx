@@ -9,7 +9,7 @@ import { APP_LINKS } from "@/lib/site";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Hizmet Bölgeleri",
-  description: "Cleanza'nın hizmet verdiği bölgeler: usta başvurusu 81 ilden alınır, bir ilçede onaylı usta olunca o hizmet orada açılır.",
+  description: "Cleanza'nın hizmet verdiği bölgeler: usta başvurusu 81 ilden alınır, bir ilçe için fiyatını yazan usta olunca o hizmet orada açılır.",
   path: "/hizmet-bolgeleri",
 });
 
@@ -21,7 +21,7 @@ export default function HizmetBolgeleriPage() {
         lead="Türkiye genelinde büyüyoruz. Usta başvurusunu 81 ilden alıyoruz."
       />
       <Section title="Bir ilçe nasıl açılır?" id="pilot">
-        <p>Bir hizmet, o ilçeyi seçen onaylı bir usta olunca o ilçede açılır. Bu yüzden aynı ilçede elektrik açık, boya kapalı olabilir.</p>
+        <p>Bir hizmet, o ilçe için fiyatını yazan onaylı bir usta olunca o ilçede açılır. Bu yüzden aynı ilçede elektrik açık, boya kapalı olabilir.</p>
         <p className="text-sm text-white/70">{PILOT_DISCLAIMER}</p>
         <div className="flex flex-wrap gap-3">
           <Link href="/izmir/konak-elektrik-ustasi" className="font-semibold text-[var(--accent)] hover:underline">
