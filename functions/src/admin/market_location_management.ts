@@ -173,7 +173,10 @@ export async function assertMarketLocationAllowed(params: {
   const scopeResolved = resolveScopeUsed(effective, districtDoc, cityDoc);
   const result = evaluateMarketEligibility(effective, params.action, scopeResolved);
   if (!result.allowed) {
-    throw new HttpsError('failed-precondition', result.message ?? CONSUMER_DENIED_MESSAGE);
+    // The caller reads the overrides: a category closed by hand stays closed.
+    throw new HttpsError('failed-precondition', result.message ?? CONSUMER_DENIED_MESSAGE, {
+      categoryOverrides: effective.categoryOverrides ?? {},
+    });
   }
   return { categoryOverrides: effective.categoryOverrides ?? {} };
 }

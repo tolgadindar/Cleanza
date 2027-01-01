@@ -1,6 +1,6 @@
 /**
- * Ordering at an usta's fixed price (owner decision 2026-12-30: ten jobs,
- * İzmir, closed to customers until opened): pure rules, no I/O.
+ * Ordering at an usta's fixed price (owner decisions 2026-12-30 ten jobs,
+ * 2027-01-01 all of Türkiye; closed to customers until opened): pure rules, no I/O.
  *
  * The customer picks jobs of one usta, answers a few scope questions and sends
  * the request; the price is locked, but nothing is paid before the usta has
@@ -13,7 +13,6 @@ import { fixedPriceJob } from './fixed_price_core';
 
 type Json = Record<string, unknown>;
 
-export const FIXED_PRICE_ORDER_CITY = 'İzmir';
 export const MAX_ORDER_QUANTITY = 10;
 /** The usta answers in this time, or the order closes by itself. */
 export const USTA_ANSWER_MS = 24 * 60 * 60 * 1000;
@@ -144,21 +143,66 @@ export const ORDERABLE_JOBS: Readonly<Record<string, readonly OrderQuestion[]>> 
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
-const isOrderable = (id: string): boolean => Object.prototype.hasOwnProperty.call(ORDERABLE_JOBS, id);
+export const isOrderable = (id: string): boolean => Object.prototype.hasOwnProperty.call(ORDERABLE_JOBS, id);
 
-/** The districts where this viewer can order; empty = ordering is closed. */
-export function openOrderDistricts(settings: Json, viewerIsTest: boolean, served: readonly string[]): string[] {
+/** Two switches: customers may look (`customerOpen`) and may also order (`orderOpen`). */
+export function orderingOpen(settings: Json): boolean {
+  return settings.customerOpen === true && settings.orderOpen === true;
+}
+
+/**
+ * The districts of the usta's province where this viewer can order; empty =
+ * closed. A district opens by itself: an usta who wrote a price and a service
+ * fee for it is enough. Staff close a place with `closedPlaces`, "Ankara" or
+ * "Ankara|Merkez": a district name alone exists in several provinces.
+ */
+export function openOrderDistricts(
+  settings: Json,
+  viewerIsTest: boolean,
+  city: string,
+  served: readonly string[],
+): string[] {
   // A test account tries the flow with a test usta before it opens.
   if (viewerIsTest) return [...served];
-  if (settings.customerOpen !== true || !Array.isArray(settings.orderDistricts)) return [];
-  const open = new Set(settings.orderDistricts.map(text));
-  return served.filter((district) => open.has(district));
+  if (!orderingOpen(settings)) return [];
+  const closed = new Set(Array.isArray(settings.closedPlaces) ? settings.closedPlaces.map(text) : []);
+  return closed.has(city) ? [] : served.filter((district) => !closed.has(`${city}|${district}`));
+}
+
+/**
+ * What the customer agrees to apart from the order itself (owner decision
+ * 2026-12-27). DRAFT wording: needs the owner's approval before ordering opens.
+ * Change the version with the text.
+ */
+export const FEE_CONSENT_VERSION = '2027-01-01-taslak';
+export type FeeConsent = { version: string; fee: number; text: string };
+
+/** Null when the usta comes for free: then there is nothing to keep. */
+export function feeConsentFor(fee: number): FeeConsent | null {
+  if (fee <= 0) return null;
+  return {
+    version: FEE_CONSENT_VERSION,
+    fee,
+    text:
+      `Usta adrese geldiğinde iş anlattığımdan farklı çıkar ve ben vazgeçersem, usta durumu fotoğraflar ve Cleanza onaylarsa ` +
+      `ödediğim tutardan ${fee.toLocaleString('tr-TR')} TL servis ücretinin ustada kalmasını, kalanının bana iade edilmesini kabul ediyorum.`,
+  };
+}
+
+/** The consent to store with the order; throws unless it was given for this very fee. */
+export function checkFeeConsent(fee: number, raw: unknown): FeeConsent | null {
+  const asked = feeConsentFor(fee);
+  const given = (raw ?? {}) as Json;
+  if (asked && (given.version !== asked.version || given.fee !== asked.fee)) {
+    throw new HttpsError('failed-precondition', 'Servis ücretiyle ilgili onay kutusunu işaretleyin. Kutuyu görmüyorsanız sayfayı ya da uygulamayı yenileyin.');
+  }
+  return asked;
 }
 
 /** What the order screen needs, or null when nothing of this usta can be ordered. */
-export function orderOptions(params: { city: string; districts: readonly string[]; jobIds: readonly string[] }) {
+export function orderOptions(params: { districts: readonly string[]; jobIds: readonly string[] }) {
   const jobs = params.jobIds.filter(isOrderable).map((id) => ({ id, questions: ORDERABLE_JOBS[id] }));
-  if (params.city !== FIXED_PRICE_ORDER_CITY || !params.districts.length || !jobs.length) return null;
+  if (!params.districts.length || !jobs.length) return null;
   return { districts: [...params.districts], jobs, maxQuantity: MAX_ORDER_QUANTITY };
 }
 

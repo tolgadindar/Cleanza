@@ -55,6 +55,8 @@ class _FixedPriceOrderScreenState extends ConsumerState<FixedPriceOrderScreen> {
   late String _district = widget.district;
 
   num? _total;
+  FixedPriceFeeConsent? _feeConsent;
+  bool _feeAccepted = false;
   String? _error;
 
   /// Only the newest quote may write the total.
@@ -73,10 +75,10 @@ class _FixedPriceOrderScreenState extends ConsumerState<FixedPriceOrderScreen> {
       _total = null;
       _error = null;
     });
-    num? total;
+    FixedPriceQuote? quote;
     String? error;
     try {
-      total = await ref.read(fixedPriceServiceProvider).quoteOrder(
+      quote = await ref.read(fixedPriceServiceProvider).quoteOrder(
             providerId: widget.providerId,
             district: _district,
             quantities: Map.of(_quantities),
@@ -87,8 +89,13 @@ class _FixedPriceOrderScreenState extends ConsumerState<FixedPriceOrderScreen> {
     }
     if (!mounted || round != _quoteRound) return;
     setState(() {
-      _total = total;
+      _total = quote?.total;
       _error = error;
+      // Another fee needs another yes.
+      if (quote != null) {
+        if (!(quote.feeConsent?.sameAs(_feeConsent) ?? false)) _feeAccepted = false;
+        _feeConsent = quote.feeConsent;
+      }
     });
   }
 
@@ -115,6 +122,7 @@ class _FixedPriceOrderScreenState extends ConsumerState<FixedPriceOrderScreen> {
     final draft = FixedPriceOrderDraft(
       providerId: widget.providerId,
       providerName: widget.prices.name,
+      city: widget.prices.city,
       district: _district,
       categoryName: ids.every((id) => _jobs[id]!.service == 'Elektrik') ? 'Elektrik' : 'Montaj',
       title: [
@@ -131,6 +139,7 @@ class _FixedPriceOrderScreenState extends ConsumerState<FixedPriceOrderScreen> {
             ids.length == 1 ? question.text : '${_jobs[id]!.job.title}: ${question.text}': _answer(id, question)!.label,
       },
       total: _total!,
+      feeConsent: _feeConsent,
     );
     final onContinue = widget.onContinue;
     if (onContinue != null) return onContinue(draft);
@@ -212,7 +221,7 @@ class _FixedPriceOrderScreenState extends ConsumerState<FixedPriceOrderScreen> {
                           ],
                         ),
                       ),
-                      _footer(canContinue: complete && !blocked && _total != null, blocked: blocked),
+                      _footer(canContinue: complete && !blocked && _total != null && (_feeConsent == null || _feeAccepted), blocked: blocked),
                     ],
                   ),
           ),
@@ -268,10 +277,9 @@ class _FixedPriceOrderScreenState extends ConsumerState<FixedPriceOrderScreen> {
     );
   }
 
-  Widget _footer({required bool canContinue, required bool blocked}) => Container(
+  Widget _footer({required bool canContinue, required bool blocked}) => Material(
         color: AppTheme.surfaceOlive,
-        padding: const EdgeInsets.all(16),
-        child: Column(
+        child: Padding(padding: const EdgeInsets.all(16), child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -299,6 +307,17 @@ class _FixedPriceOrderScreenState extends ConsumerState<FixedPriceOrderScreen> {
             const SizedBox(height: 4),
             mutedText('Servis ücreti, Cleanza hizmet bedeli ve KDV’si içindedir. '
                 'Şimdi ödeme alınmaz; usta fotoğrafınıza bakıp onaylayınca ödersiniz.'),
+            if (_feeConsent case final consent? when !blocked)
+              CheckboxListTile(
+                key: const Key('fee_consent'),
+                value: _feeAccepted,
+                onChanged: (value) => setState(() => _feeAccepted = value ?? false),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                activeColor: AppTheme.accentMustard,
+                title: Text(consent.text, style: TextStyle(color: AppTheme.textCream, fontSize: 13)),
+              ),
             const SizedBox(height: 12),
             blocked
                 ? FilledButton(
@@ -314,7 +333,7 @@ class _FixedPriceOrderScreenState extends ConsumerState<FixedPriceOrderScreen> {
                     child: const Text('Fotoğraf ve adrese geç'),
                   ),
           ],
-        ),
+        )),
       );
 
   /// The service of the first job that does not fit the fixed price.

@@ -13,6 +13,7 @@ const _jobs = [
 class _FakeService implements FixedPriceService {
   _FakeService({this.eligible = true, this.failLoad = false, this.accepted = false, this.secondService = false});
   final bool secondService;
+  int seen = 0;
   final bool eligible;
   bool failLoad;
   final bool accepted;
@@ -39,6 +40,8 @@ class _FakeService implements FixedPriceService {
           : const [],
       'prices': {'sifon': 600, if (secondService) 'raf': 300},
       'fees': {'Buca': 0},
+      if (seen > 0) 'activity': {'days': 30, 'seen': seen, 'orders': 0, 'review': true},
+      'stale': seen > 0,
       'terms': {
         'version': 'v1',
         'items': ['Kural'],
@@ -105,6 +108,16 @@ void main() {
     await tester.pump();
     expect(find.textContaining('Müşteri öder: 472'), findsOneWidget);
     expect(find.text('Servis ücreti alıyorum'), findsOneWidget);
+  });
+
+  testWidgets('tells the usta their own numbers, and nothing before there are any', (tester) async {
+    await _pump(tester, _FakeService(), const MyFixedPricesScreen());
+    expect(find.byKey(const Key('fixed_price_activity')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await _pump(tester, _FakeService()..seen = 24, const MyFixedPricesScreen());
+    expect(find.text('Son 30 günde fiyatlarınız 24 kez gösterildi, 0 sipariş geldi'), findsOneWidget);
+    expect(find.textContaining('gözden geçirin'), findsOneWidget);
+    expect(find.textContaining('müşteriye gösterilmiyor'), findsOneWidget);
   });
 
   testWidgets('saves only after the terms, keeping 0 apart from empty', (tester) async {

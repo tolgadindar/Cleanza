@@ -7,12 +7,15 @@
  *
  * No money moves before the usta's yes. `fixedPriceOrders/{jobId}` is server
  * only and holds what the usta is paid; the job carries the customer total.
- * Closed to customers until system_settings/fixedPrices has `customerOpen` and
- * the district in `orderDistricts`.
+ * Closed to customers until system_settings/fixedPrices has both `customerOpen`
+ * and `orderOpen`. From then on every district opens where an usta who can take
+ * the order has priced it, in any province, also where `market_locations` is
+ * still closed; `closedPlaces` and a category closed by hand stay closed.
  */
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { assertEnvironmentIsolation } from '../admin/admin_control_center';
+import { canonicalProvince } from '../admin/tr_provinces';
 import { separateBuyerOwnerUid } from '../identity/phone_identity_registry';
 import { assertProviderCanSubmitOffer as assertPhoneVerifiedForOffer } from '../identity/phone_verification_core';
 import { assertLegalRequirements, LegalProtectedAction } from '../legal/legal_acceptance_assert';
@@ -20,17 +23,18 @@ import { createNotificationForUser } from '../notifications/notification_engine'
 import { NOTIFICATION_CHANNEL_SECRETS } from '../notifications/notification_secrets';
 import { sendPushToUser } from '../notifications/push_provider';
 import { notifyStaffOfEvent } from '../notifications/staff_alert';
-import { calculateCleanzaPricing, pricingFieldsForCustomer } from '../pricing/cleanza_pricing';
+import { calculateCleanzaPricing, pricingFieldsForCustomer, readProviderAmountFromOffer } from '../pricing/cleanza_pricing';
 import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
 import { resolveCustomerJobCreateSandboxContext } from './customer_job_create_sandbox_context';
-import { fixedPriceCustomerTotal, fixedPriceJobsFor, publicProviderName } from './fixed_price_core';
+import { fixedPriceCustomerTotal, fixedPriceJobsFor, isStalePrice, publicProviderName, timeMs } from './fixed_price_core';
 import {
+  checkFeeConsent,
   checkOrderAnswers,
   CUSTOMER_PAY_MS,
   DECLINE_REASONS,
+  feeConsentFor,
   FIXED_PRICE_OFFER,
-  FIXED_PRICE_ORDER_CITY,
   FIXED_PRICE_ORDER_TEXTS as TEXTS,
   normalizeOrderItems,
   openOrderDistricts,
@@ -72,9 +76,9 @@ export async function fixedPriceOrderOptions(params: { viewer: Json; user: Json;
   const prices = numbers(saved.prices);
   const jobIds = fixedPriceJobsFor(user).map((job) => job.id).filter((id) => prices[id] !== undefined);
   const viewerIsTest = viewer.isTestAccount === true;
-  if (viewerIsTest !== (user.isTestAccount === true)) return null;
-  const districts = openOrderDistricts(settings, viewerIsTest, Object.keys(numbers(saved.fees)));
-  return orderOptions({ city: productCity(saved.city), districts, jobIds });
+  if (viewerIsTest !== (user.isTestAccount === true) || isStalePrice(timeMs(saved.confirmedAt), Date.now())) return null;
+  const districts = openOrderDistricts(settings, viewerIsTest, productCity(saved.city), Object.keys(numbers(saved.fees)));
+  return orderOptions({ districts, jobIds });
 }
 
 type Quote = { usta: Json; items: OrderItem[]; prices: Record<string, number>; fee: number; amount: number; total: number };
@@ -84,19 +88,22 @@ async function quoteOrder(params: {
   customerId: string;
   customer: Json;
   providerId: string;
-  city: string;
+  /** The job's province; left out while only asking for the total. */
+  city?: string;
   district: string;
   neighborhood: string;
   items: unknown;
   testRunId?: string;
 }): Promise<Quote> {
-  const { customerId, customer, providerId, city, district } = params;
+  const { customerId, customer, providerId, district } = params;
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(providerId)) throw new HttpsError('invalid-argument', 'Usta bilgisi gerekli.');
   const items = normalizeOrderItems(params.items);
   const [usta, saved] = await Promise.all([read('users', providerId), read('providerFixedPrices', providerId)]);
   const options = await fixedPriceOrderOptions({ viewer: customer, user: usta, saved });
   if (!options) throw new HttpsError('failed-precondition', 'Hazır fiyattan sipariş henüz açık değil.');
-  if (city !== FIXED_PRICE_ORDER_CITY || !options.districts.includes(district)) {
+  // District names repeat across provinces: the price counts only in its own.
+  const city = productCity(saved.city);
+  if ((params.city !== undefined && canonicalProvince(params.city) !== city) || !options.districts.includes(district)) {
     throw new HttpsError('failed-precondition', 'Bu ustadan bu ilçede sipariş verilemiyor.');
   }
   if (customerId && (providerId === customerId || (await separateBuyerOwnerUid(customerId)) === providerId)) {
@@ -111,15 +118,11 @@ async function quoteOrder(params: {
   if (total === null) {
     throw new HttpsError('failed-precondition', 'Usta fiyat listesini değiştirdi. Sayfayı yenileyip tekrar seçin.');
   }
-  await assertUstaCanTake(providerId, usta, {
-    ...jobService(items),
-    title: orderTitle(items),
-    city,
-    district,
-    neighborhood: params.neighborhood,
-    isTestData: customer.isTestAccount === true,
-    testRunId: params.testRunId,
-  }).catch((error) => {
+  await assertUstaCanTake(
+    providerId,
+    usta,
+    askedJob(items, { city, district, neighborhood: params.neighborhood }, customer, params.testRunId),
+  ).catch((error) => {
     if (!(error instanceof HttpsError)) throw error;
     // The gate speaks to the usta ("your IBAN is missing"); the customer only needs the outcome.
     console.warn('FIXED_PRICE_ORDER_USTA_NOT_READY', { providerId, reason: error.message });
@@ -127,6 +130,33 @@ async function quoteOrder(params: {
   });
   const amount = orderJobIds(items).reduce((sum, id) => sum + prices[id], fees[district]);
   return { usta, items, prices, fee: fees[district], amount, total };
+}
+
+/** The job as the usta gate reads it, before there is one. */
+function askedJob(items: readonly OrderItem[], place: Json, customer: Json, testRunId?: string): Json {
+  return { ...jobService(items), title: orderTitle(items), ...place, isTestData: customer.isTestAccount === true, testRunId };
+}
+
+/** For the price comparison: could this usta take an order for the job right now? */
+export async function ustaCanTakeOrder(params: {
+  viewer: Json;
+  viewerId: string;
+  providerId: string;
+  user: Json;
+  jobId: string;
+  city: string;
+  district: string;
+}): Promise<boolean> {
+  const { viewer, viewerId, providerId, user, jobId, city, district } = params;
+  const testRunId = resolveCustomerJobCreateSandboxContext(viewer, viewerId, {}).jobSandboxTestRunId;
+  const items = normalizeOrderItems([{ jobId, quantity: 1 }]);
+  return assertUstaCanTake(providerId, user, askedJob(items, { city, district, neighborhood: '' }, viewer, testRunId)).then(
+    () => true,
+    (error) => {
+      if (!(error instanceof HttpsError)) console.error('FIXED_PRICE_CAN_ORDER_CHECK_FAILED', { providerId, error: String(error) });
+      return false;
+    },
+  );
 }
 
 function jobService(items: readonly OrderItem[]): Json {
@@ -176,14 +206,13 @@ export async function quoteFixedPriceOrderHandler(request: CallableRequest<Json>
     customerId: uid,
     customer,
     providerId: text(data.providerId),
-    city: FIXED_PRICE_ORDER_CITY,
     district: text(data.district),
     neighborhood: '',
     items: data.items,
     // The same test run the job itself will carry (undefined for real customers).
     testRunId: resolveCustomerJobCreateSandboxContext(customer, uid, {}).jobSandboxTestRunId,
   });
-  return { total: quote.total };
+  return { total: quote.total, feeConsent: feeConsentFor(quote.fee) };
 }
 
 /**
@@ -199,7 +228,9 @@ export async function prepareFixedPriceOrder(params: {
   district: string;
   neighborhood: string;
   testRunId?: string;
-  /** `{ providerId, items, answers, seenTotal }` as the app sent it. */
+  /** What staff set by hand in `market_locations` for the place; `false` keeps a category closed. */
+  categoryOverrides?: Record<string, boolean>;
+  /** `{ providerId, items, answers, seenTotal, feeConsent }` as the app sent it. */
   raw: unknown;
 }): Promise<{ jobPatch: Json; order: Json }> {
   const { jobId, customerId, customer } = params;
@@ -207,10 +238,14 @@ export async function prepareFixedPriceOrder(params: {
   const providerId = text(raw.providerId);
   const quote = await quoteOrder({ ...params, providerId, items: raw.items });
   const { items, prices, fee, amount, total } = quote;
+  if (params.categoryOverrides?.[orderService(items).serviceId] === false) {
+    throw new HttpsError('failed-precondition', 'Bu hizmet bu ilçede şu an kapalı.');
+  }
   const answers = checkOrderAnswers(items, raw.answers);
   if (raw.seenTotal !== total) {
     throw new HttpsError('failed-precondition', 'Usta fiyatını az önce değiştirdi. Geri dönüp yeni tutara bakın.');
   }
+  const feeConsent = checkFeeConsent(fee, raw.feeConsent);
   const mine = await db().collection(FIXED_PRICE_ORDERS).where('customerId', '==', customerId).get();
   if (mine.docs.some((doc) => doc.data().providerId === providerId && OPEN_ORDER_STATUSES.includes(text(doc.data().status)))) {
     throw new HttpsError('failed-precondition', 'Bu ustaya verdiğiniz bir sipariş zaten açık. İşlerim bölümünden bakabilirsiniz.');
@@ -247,6 +282,7 @@ export async function prepareFixedPriceOrder(params: {
       items: items.map(({ job, quantity }) => ({ jobId: job.id, title: job.title, quantity, unitPrice: prices[job.id] })),
       answers,
       serviceFee: fee,
+      feeConsent: feeConsent && { ...feeConsent, acceptedAt: now },
       providerAmount: amount,
       customerTotal: total,
       expiresAtMs,
@@ -435,6 +471,20 @@ export async function respondFixedPriceOrderHandler(request: CallableRequest<Jso
     await tellStaff(mine, `Usta siparişi almadı: ${DECLINE_REASONS[reason as keyof typeof DECLINE_REASONS]}`);
   }
   return { ok: true };
+}
+
+/**
+ * For the checkout: false for an ordinary job. An order is paid only at the
+ * amount the usta said yes to, whatever the offer document says by now.
+ */
+export async function assertFixedPriceOffer(jobId: string, offerId: string, offer: Json): Promise<boolean> {
+  const order = await read(FIXED_PRICE_ORDERS, jobId);
+  if (!order.jobId) return false;
+  if (order.offerId !== offerId || !['approved', 'accepted'].includes(text(order.status))
+    || readProviderAmountFromOffer(offer) !== order.providerAmount) {
+    throw new HttpsError('failed-precondition', 'Sipariş tutarı doğrulanamadı. Cleanza ekibine yazın.');
+  }
+  return true;
 }
 
 /** From onJobStatusUpdated: the customer paid, or gave the order up. */

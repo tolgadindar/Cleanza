@@ -14,36 +14,42 @@ import { readFinanceConfig } from '../pricing/finance_config';
 import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
 import {
+  CALL_REASONS,
   compareFixedPrices,
   FIXED_PRICE_REMINDER_PAUSE_MS,
   FIXED_PRICE_TERMS,
   FIXED_PRICE_TERMS_VERSION,
   FixedPriceEntry,
+  fixedPriceCallReason,
   fixedPriceCatalog,
   fixedPriceEntry,
   fixedPriceJob,
   fixedPriceJobsFor,
   fixedPriceProgress,
+  isStalePrice,
   MAX_JOB_SUGGESTION_LENGTH,
   missingFixedPriceStep,
   normalizeFixedPrices,
   normalizeServiceFees,
+  PRICE_CONFIRM_ASK_MS,
   pricesToConfirm,
   publicProviderProfile,
+  SEEN_WITHOUT_ORDER,
+  timeMs as millis,
 } from './fixed_price_core';
 import { FIXED_PRICE_SERVICES } from './fixed_price_jobs';
-import { fixedPriceOrderOptions } from './fixed_price_orders';
+import { isOrderable, openOrderDistricts } from './fixed_price_order_core';
+import { FIXED_PRICE_ORDERS, fixedPriceOrderOptions, ustaCanTakeOrder } from './fixed_price_orders';
+import { countOrders, PRICE_GAPS, PRICE_STATS, recordPriceSearch, seenInWindow, STATS_DAYS } from './fixed_price_stats';
 import { productCity, productDistricts } from './product_order_core';
 import { servedProvince } from './provider_match_helpers';
+import { districtsNearFirst } from './provider_travel_city';
 
 type Json = Record<string, unknown>;
 const db = () => adminFirestore();
 const priceRef = (uid: string) => db().collection('providerFixedPrices').doc(uid);
 /** Server only, like the prices: first shown / opened and last dismissed time of the home page card. */
 const reminderRef = (uid: string) => db().collection('fixedPriceReminders').doc(uid);
-
-const millis = (value: unknown): number | null =>
-  (value as { toMillis?: () => number } | null | undefined)?.toMillis?.() ?? null;
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
@@ -66,7 +72,15 @@ function amounts(raw: unknown): Record<string, number> {
 
 export async function getMyFixedPricesHandler(request: CallableRequest<Json>) {
   const uid = requireUid(request);
-  const [user, snap] = await Promise.all([loadUser(uid), priceRef(uid).get()]);
+  const [user, snap, stats, orders] = await Promise.all([
+    loadUser(uid),
+    priceRef(uid).get(),
+    db().collection(PRICE_STATS).doc(uid).get(),
+    db().collection(FIXED_PRICE_ORDERS).where('providerId', '==', uid).get(),
+  ]);
+  const now = Date.now();
+  const seen = seenInWindow(stats.data()?.days, now);
+  const orderCount = countOrders(orders.docs.map((doc) => doc.data()), now).get(uid) ?? 0;
   const saved = snap.data() ?? {};
   const jobs = fixedPriceJobsFor(user);
   const city = servedProvince(user) ?? productCity(saved.city);
@@ -80,6 +94,9 @@ export async function getMyFixedPricesHandler(request: CallableRequest<Json>) {
       .filter((service) => service.jobs.length > 0),
     prices: amounts(saved.prices),
     fees: Object.fromEntries(Object.entries(fees).map(([name, fee]) => [canonicalDistrict(city, name) ?? name, fee])),
+    // The usta's own numbers only.
+    activity: { days: STATS_DAYS, seen, orders: orderCount, review: seen >= SEEN_WITHOUT_ORDER && orderCount === 0 },
+    stale: isStalePrice(millis(saved.confirmedAt), now),
     terms: {
       version: FIXED_PRICE_TERMS_VERSION,
       items: [...FIXED_PRICE_TERMS],
@@ -165,7 +182,11 @@ export async function fixedPriceReminderHandler(request: CallableRequest<Json>) 
   const [user, priceSnap] = await Promise.all([loadUser(uid), priceRef(uid).get()]);
   const saved = priceSnap.data() ?? {};
   const { jobCount, feeCount } = fixedPriceProgress(user, { prices: amounts(saved.prices), fees: amounts(saved.fees) });
-  const step = fixedPriceJobsFor(user).length === 0 ? null : missingFixedPriceStep(jobCount, feeCount);
+  const step = fixedPriceJobsFor(user).length === 0
+    ? null
+    : missingFixedPriceStep(jobCount, feeCount)
+      // Complete, but due to be looked at again. An app from before this step shows no card.
+      ?? (isStalePrice(millis(saved.confirmedAt), Date.now(), PRICE_CONFIRM_ASK_MS) ? 'confirm' as const : null);
   if (!step) return { show: false as const };
 
   if (event) {
@@ -244,6 +265,7 @@ export async function getPublicProviderProfileHandler(request: CallableRequest<J
   const saved = snap.data();
   // Test accounts see test ustas only, and nobody else sees those.
   if (!saved || (!own && (user.isTestAccount === true) !== (viewer.isTestAccount === true)) || fixedPriceJobsFor(user).length === 0) throw notFound();
+  if (!own && isStalePrice(millis(saved.confirmedAt), Date.now())) throw notFound();
   return {
     ...publicProviderProfile(
       providerId,
@@ -258,7 +280,9 @@ export async function getPublicProviderProfileHandler(request: CallableRequest<J
 /**
  * "Fiyat Araştırması": what the ustas of a district ask for one job. Without a
  * job it answers with the job list. `open: false` tells the app to keep its
- * older estimate form.
+ * older estimate form. `ordering` says whether this job can be ordered at the
+ * price in this district at all, `canOrder` which usta can take it now; those
+ * come first.
  */
 export async function getFixedPriceComparisonHandler(request: CallableRequest<Json>) {
   const viewer = request.auth?.uid ? await loadUser(request.auth.uid) : {};
@@ -273,7 +297,8 @@ export async function getFixedPriceComparisonHandler(request: CallableRequest<Js
     throw new HttpsError('invalid-argument', 'İl ve ilçe seçin.');
   }
   const snap = await db().collection('providerFixedPrices').where('jobIds', 'array-contains', jobId).get();
-  const saved = snap.docs.filter((doc) => (doc.data().isTestData === true) === forTest && canonicalProvince(doc.data().city) === city);
+  const saved = snap.docs.filter((doc) => (doc.data().isTestData === true) === forTest
+    && canonicalProvince(doc.data().city) === city && !isStalePrice(millis(doc.data().confirmedAt), Date.now()));
   const [config, ustas] = await Promise.all([
     readFinanceConfig(),
     Promise.all(saved.map(async (doc) => ({
@@ -282,24 +307,57 @@ export async function getFixedPriceComparisonHandler(request: CallableRequest<Js
       saved: { city, prices: amounts(doc.data().prices), fees: amounts(doc.data().fees) },
     }))),
   ]);
-  return { open: true as const, ...compareFixedPrices({ ustas, jobId, city, district, config, forTest }) };
+  const { offers, otherDistricts } = compareFixedPrices({ ustas, jobId, city, district, config, forTest });
+  if (!forTest) await recordPriceSearch({ jobId, city, district, providerIds: offers.map((offer) => offer.providerId) });
+
+  const settings = (await db().collection('system_settings').doc('fixedPrices').get()).data() ?? {};
+  const ordering = isOrderable(jobId) && openOrderDistricts(settings, forTest, city, [district]).length > 0;
+  const userById = new Map(ustas.map((usta) => [usta.providerId, usta.user]));
+  const answered = await Promise.all(offers.map(async (offer) => ({
+    ...offer,
+    canOrder: ordering && await ustaCanTakeOrder({
+      viewer,
+      viewerId: request.auth?.uid ?? '',
+      providerId: offer.providerId,
+      user: userById.get(offer.providerId)!,
+      jobId,
+      city,
+      district,
+    }),
+  })));
+  return {
+    open: true as const,
+    ordering,
+    // Stable: inside each half the lowest total stays first.
+    offers: answered.sort((a, b) => Number(b.canOrder) - Number(a.canOrder)),
+    otherDistricts: districtsNearFirst(city, district, otherDistricts),
+  };
 }
 
-/** CRM: which approved ustas have entered prices and which have not. Read only. */
+/**
+ * CRM: which approved ustas have entered prices and which have not, whom to talk
+ * to today and why, and the searches that found no price. Read only.
+ */
 export async function listProviderFixedPricesHandler(request: CallableRequest<Json>) {
   requireUid(request);
   assertStaffPermission(await loadStaffContext(request), 'providers.read');
   const users = db().collection('users');
-  const [byType, byFlag, saved, cards] = await Promise.all([
+  const [byType, byFlag, saved, cards, stats, gaps, orders] = await Promise.all([
     users.where('userType', '==', 'provider').get(),
     users.where('isProvider', '==', true).get(),
     db().collection('providerFixedPrices').get(),
     db().collection('fixedPriceReminders').get(),
+    db().collection(PRICE_STATS).get(),
+    db().collection(PRICE_GAPS).orderBy('count', 'desc').limit(20).get(),
+    db().collection(FIXED_PRICE_ORDERS).get(),
   ]);
+  const now = Date.now();
+  const statsById = new Map(stats.docs.map((doc) => [doc.id, doc.data()]));
+  const ordersById = countOrders(orders.docs.map((doc) => doc.data()), now);
   const cardById = new Map(cards.docs.map((doc) => [doc.id, doc.data()]));
   const savedById = new Map(saved.docs.map((doc) => [doc.id, doc.data()]));
   const userById = new Map([...byType.docs, ...byFlag.docs].map((doc) => [doc.id, doc.data()]));
-  const ustas: FixedPriceEntry[] = [];
+  const ustas: (FixedPriceEntry & { seen: number; orders: number; contactedAtMs: number | null; callReason: string | null })[] = [];
   for (const [uid, user] of userById) {
     const doc = savedById.get(uid);
     const entry = fixedPriceEntry(uid, user, doc ? {
@@ -312,9 +370,40 @@ export async function listProviderFixedPricesHandler(request: CallableRequest<Js
       openedAtMs: millis(cardById.get(uid)?.openedAt),
       completedAtMs: millis(doc?.completedAt),
     });
-    if (entry) ustas.push(entry);
+    if (!entry) continue;
+    const seen = seenInWindow(statsById.get(uid)?.days, now);
+    const orderCount = ordersById.get(uid) ?? 0;
+    const contactedAtMs = millis(statsById.get(uid)?.contactedAt);
+    const callReason = fixedPriceCallReason({
+      entry, seen, orders: orderCount, contactedAtMs, optedOut: user.outreachOptOut === true, nowMs: now,
+    });
+    ustas.push({ ...entry, seen, orders: orderCount, contactedAtMs, callReason });
   }
-  return { ustas: ustas.sort((a, b) => a.name.localeCompare(b.name, 'tr')) };
+  return {
+    ustas: ustas.sort((a, b) => a.name.localeCompare(b.name, 'tr')),
+    callReasons: [...CALL_REASONS],
+    gaps: gaps.docs.map((doc) => doc.data()).map((gap) => ({
+      title: fixedPriceJob(text(gap.jobId))?.title ?? text(gap.jobId),
+      city: gap.city,
+      district: gap.district,
+      count: gap.count,
+    })),
+  };
+}
+
+/** CRM "Görüşüldü": keeps the usta off the call list for a week. Sends nothing. */
+export async function markFixedPriceContactHandler(request: CallableRequest<Json>) {
+  const uid = requireUid(request);
+  assertStaffPermission(await loadStaffContext(request), 'providers.read');
+  const providerId = text(request.data?.providerId);
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(providerId) || fixedPriceJobsFor(await loadUser(providerId)).length === 0) {
+    throw new HttpsError('invalid-argument', 'Usta bilgisi gerekli.');
+  }
+  await db().collection(PRICE_STATS).doc(providerId).set(
+    { contactedAt: adminFieldValue().serverTimestamp(), contactedBy: uid },
+    { merge: true },
+  );
+  return { ok: true as const };
 }
 
 export const getMyFixedPrices = onCall({ enforceAppCheck: true }, getMyFixedPricesHandler);
@@ -323,4 +412,5 @@ export const fixedPriceReminder = onCall({ enforceAppCheck: true }, fixedPriceRe
 export const suggestFixedPriceJob = onCall({ enforceAppCheck: true }, suggestFixedPriceJobHandler);
 export const getPublicProviderProfile = onCall({ enforceAppCheck: true }, getPublicProviderProfileHandler);
 export const getFixedPriceComparison = onCall({ enforceAppCheck: true }, getFixedPriceComparisonHandler);
+export const markFixedPriceContact = onCall({ enforceAppCheck: true }, markFixedPriceContactHandler);
 export const listProviderFixedPrices = onCall({ enforceAppCheck: true }, listProviderFixedPricesHandler);

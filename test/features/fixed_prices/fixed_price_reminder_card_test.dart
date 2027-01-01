@@ -63,6 +63,7 @@ void main() {
         (_missing('start'), 'Ustam, fiyatlarını belirle.', 'İş fiyatları: Eksik'),
         (_missing('fees', jobs: 4), 'Ustam, ilçe servis ücretin eksik.', 'İş fiyatları: 4 iş yazıldı'),
         (_missing('jobs', fees: 2), 'Ustam, iş fiyatların eksik.', 'İlçe servis ücreti: 2 ilçe yazıldı'),
+        (_missing('confirm', jobs: 4, fees: 2), 'Ustam, fiyatların hâlâ geçerli mi?', 'İş fiyatları: 4 iş yazıldı'),
       ]) {
         final service = _FakeService(answer);
         await _pump(tester, service, size: size);
@@ -77,6 +78,7 @@ void main() {
   testWidgets('no card when complete or offline, and the page goes on', (tester) async {
     for (final service in [
       _FakeService({'show': false}),
+      _FakeService(_missing('a step of a newer server')),
       _FakeService(_missing('start'))..offline = true,
     ]) {
       await _pump(tester, service);

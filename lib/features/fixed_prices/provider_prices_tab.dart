@@ -38,7 +38,7 @@ class _ProviderPricesTabState extends ConsumerState<ProviderPricesTab> with Auto
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final home = ref.watch(currentUserModelProvider).valueOrNull?.district;
+    final user = ref.watch(currentUserModelProvider).valueOrNull;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -69,7 +69,8 @@ class _ProviderPricesTabState extends ConsumerState<ProviderPricesTab> with Auto
                     : 'Bu usta henüz sabit fiyat yayınlamadı. İş talebi açtığınızda size özel teklif verebilir.',
               );
             }
-            return _list(prices, home);
+            // "Merkez" exists in many provinces: the own district counts only in the same one.
+            return _list(prices, user?.city == prices.city ? user?.district : null);
           },
         ),
         ProviderProductsSection(providerId: widget.providerId),

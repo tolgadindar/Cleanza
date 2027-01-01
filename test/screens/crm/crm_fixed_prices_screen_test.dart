@@ -21,6 +21,7 @@ Map<String, Object?> _usta(
   List<Map<String, Object>> prices = const [],
   List<Map<String, Object>> fees = const [],
   Map<String, bool>? reminder,
+  Map<String, Object?> extra = const {},
 }) =>
     {
       'providerId': name,
@@ -33,29 +34,39 @@ Map<String, Object?> _usta(
       'prices': prices,
       'fees': fees,
       'confirmedAtMs': prices.isEmpty ? null : DateTime(2026, 12, 27, 12).millisecondsSinceEpoch,
+      ...extra,
     };
 
 class _FakeService implements FixedPriceService {
   _FakeService({this.fail = false});
   bool fail;
+  String? contacted;
 
   @override
-  Future<List<FixedPriceEntry>> listForStaff() async {
+  Future<void> markContacted(String providerId) async => contacted = providerId;
+
+  @override
+  Future<FixedPriceStaffList> listForStaff() async {
     if (fail) throw Exception('offline');
-    return [
+    final ustas = [
       _usta('Ali Kaya', 'İzmir', 'ready', prices: [
         {'title': 'Sifon değişimi', 'amount': 600},
       ], fees: [
         {'district': 'Bornova', 'amount': 250},
         {'district': 'Buca', 'amount': 0},
-      ], reminder: {'seen': true, 'opened': true, 'completed': true}),
+      ], reminder: {'seen': true, 'opened': true, 'completed': true},
+          extra: {'seen': 24, 'orders': 0, 'callReason': contacted == null ? 'seen_no_order' : null}),
       _usta('Can Demir', 'İzmir', 'partial', prices: [
         {'title': 'Sifon değişimi', 'amount': 500},
       ], reminder: {'seen': true, 'opened': false, 'completed': false}),
       _usta('Deniz Ak', 'İzmir', 'none'),
-      _usta('Efe Can', 'Manisa', 'none'),
+      _usta('Efe Can', 'Manisa', 'none', extra: {'callReason': 'none'}),
       _usta('Filiz Su', '', 'none'),
     ].map(FixedPriceEntry.fromMap).toList();
+    return (
+      ustas: ustas,
+      gaps: [(title: 'Raf takma', city: 'Manisa', district: 'Akhisar', count: 7)],
+    );
   }
 
   @override
@@ -76,8 +87,31 @@ Future<void> _pump(WidgetTester tester, _FakeService service) async {
 }
 
 void main() {
-  testWidgets('opens on İzmir with the counts, and narrows by status', (tester) async {
+  testWidgets('the call list: whom, why, and off it once spoken to', (tester) async {
+    final service = _FakeService();
+    await _pump(tester, service);
+    expect(find.text('Raf takma, Akhisar (Manisa): 7 arama'), findsOneWidget);
+    await tester.tap(find.text('Bugün aranacaklar (2)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Can Demir'), findsNothing);
+    expect(find.text('Efe Can'), findsOneWidget);
+    expect(find.textContaining('30 günde 24 kez gösterildi, sipariş gelmedi'), findsOneWidget);
+    await tester.tap(find.text('Ali Kaya'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Görüşüldü'));
+    await tester.pumpAndSettle();
+    expect(service.contacted, 'Ali Kaya');
+    expect(find.text('Bugün aranacaklar (1)'), findsOneWidget);
+    expect(find.text('Ali Kaya'), findsNothing);
+  });
+
+  testWidgets('opens on all provinces, and narrows by province and status', (tester) async {
     await _pump(tester, _FakeService());
+    expect(find.text('Hepsi (5)'), findsOneWidget);
+    await tester.tap(find.text('Tüm iller'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('İzmir').last);
+    await tester.pumpAndSettle();
     expect(find.text('Hepsi (3)'), findsOneWidget);
     expect(find.text('Fiyat girdi (1)'), findsOneWidget);
     expect(find.text('Kartı gören usta: 2'), findsOneWidget);
@@ -92,7 +126,7 @@ void main() {
 
   testWidgets('an usta with no province is not lost', (tester) async {
     await _pump(tester, _FakeService());
-    await tester.tap(find.text('İzmir'));
+    await tester.tap(find.text('Tüm iller'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('İli yazılmamış').last);
     await tester.pumpAndSettle();
