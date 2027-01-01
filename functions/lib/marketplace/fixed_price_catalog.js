@@ -249,7 +249,7 @@ async function getPublicProviderProfileHandler(request) {
         ...(0, fixed_price_core_1.publicProviderProfile)(providerId, user, { city: (0, product_order_core_1.productCity)(saved.city), prices: amounts(saved.prices), fees: amounts(saved.fees) }, config),
         // Tells the usta whether customers see this page yet.
         customerOpen: own ? await openToCustomers() : true,
-        order: own ? null : await (0, fixed_price_orders_1.fixedPriceOrderOptions)({ viewer, user, saved }),
+        order: own ? null : await (0, fixed_price_orders_1.fixedPriceOrderOptions)({ viewer, viewerId: text(request.auth?.uid), user, saved }),
     };
 }
 /**
@@ -297,7 +297,7 @@ async function getFixedPriceComparisonHandler(request) {
     if (!forTest)
         await (0, fixed_price_stats_1.recordPriceSearch)({ jobId, city, district, providerIds: offers.map((offer) => offer.providerId) });
     const settings = (await db().collection('system_settings').doc('fixedPrices').get()).data() ?? {};
-    const ordering = (0, fixed_price_order_core_1.isOrderable)(jobId) && (0, fixed_price_order_core_1.openOrderDistricts)(settings, forTest, city, [district]).length > 0;
+    const ordering = (0, fixed_price_order_core_1.isOrderable)(jobId) && (0, fixed_price_order_core_1.openOrderDistricts)(settings, { id: text(request.auth?.uid), isTest: forTest }, city, [district]).length > 0;
     const userById = new Map(ustas.map((usta) => [usta.providerId, usta.user]));
     const answered = await Promise.all(offers.map(async (offer) => ({
         ...offer,

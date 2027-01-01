@@ -19,7 +19,7 @@ import { approveIyzicoProviderRelease, adminReleaseJobPayout } from './payments/
 import { setMyPaymentIdentity } from './payments/customer_payment_identity';
 import { listStaffPayments, reconcileIyzicoPayment } from './payments/reconcile_iyzico_payment';
 import { verifyIyzicoPaymentForJob } from './payments/payment_verification';
-import { reverseIyzicoPayment } from './payments/iyzico_reversal';
+import { adminRefundJobPayment, reverseIyzicoPayment } from './payments/iyzico_reversal';
 import {
   getProviderFinanceProfile,
   listProviderFinanceReviews,
@@ -709,6 +709,7 @@ export {
   listStaffPayments,
   verifyIyzicoPaymentForJob,
   reverseIyzicoPayment,
+  adminRefundJobPayment,
   getProviderFinanceProfile,
   listProviderFinanceReviews,
   listAllProviderFinanceStatuses,
