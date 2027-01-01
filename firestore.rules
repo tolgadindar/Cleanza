@@ -794,6 +794,15 @@ service cloud.firestore {
         ]);
     }
 
+    // The app marks an offer as seen (markCustomerViewedOffers). Nothing else on
+    // an offer is the customer's to write: checkout takes the amount from it
+    // (readProviderAmountFromOffer in iyzico_checkout.ts).
+    function isValidCustomerViewedOfferUpdate(jobId) {
+      return isJobCustomer(jobDoc(jobId))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewedByCustomerAt'])
+        && request.resource.data.viewedByCustomerAt == request.time;
+    }
+
     function isValidStaffCancelUpdate(jobData) {
       return isActiveStaff()
         && request.resource.data.status == 'cancelled'
@@ -1137,7 +1146,7 @@ service cloud.firestore {
       allow update: if isSignedIn() && (
         isValidProviderOfferWithdrawUpdate() ||
         isValidCustomerCloseOffersUpdate(resource.data.jobId) ||
-        get(/databases/$(database)/documents/jobs/$(resource.data.jobId)).data.customerId == request.auth.uid
+        isValidCustomerViewedOfferUpdate(resource.data.jobId)
       );
 
       match /admin_financials/{docId} {
