@@ -3,7 +3,7 @@
   "private": true,
   "description": "Runs firestore.rules on the Firestore emulator. Never touches a real project.",
   "scripts": {
-    "test": "firebase emulators:exec --only firestore --project demo-cleanza-rules --config ../../firebase.json \"node --test --test-concurrency=1 users_owner_write.test.mjs messages_read.test.mjs cleanza_quotes.test.mjs pending_documents.test.mjs offers_read.test.mjs offers_customer_write.test.mjs jobs_read.test.mjs\""
+    "test": "firebase emulators:exec --only firestore --project demo-cleanza-rules --config ../../firebase.json \"node --test --test-concurrency=1 users_owner_write.test.mjs messages_read.test.mjs cleanza_quotes.test.mjs pending_documents.test.mjs offers_read.test.mjs offers_customer_write.test.mjs jobs_customer_write.test.mjs jobs_read.test.mjs\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.0",

@@ -402,6 +402,18 @@ service cloud.firestore {
         || ('discoveryReportCompleted' in data && data.discoveryReportCompleted == true);
     }
 
+    // Payment and the choice of an usta are written by the server only. Applies
+    // to every job a client creates, emergency ones included.
+    function createClaimsPaymentOrProvider(data) {
+      return !(data.get('paymentStatus', null) in [
+          null, '', 'not_paid', 'not_started', 'pending', 'odemeAlinmadi', 'odeme_alinmadi'
+        ])
+        || data.get('isPaid', false) == true
+        || !(data.get('providerId', null) in [null, ''])
+        || !(data.get('acceptedProviderId', null) in [null, ''])
+        || !(data.get('acceptedOfferId', null) in [null, '']);
+    }
+
     function validCustomerJobDiscoveryStatus(data) {
       return !('discoveryStatus' in data)
         || data.discoveryStatus == null
@@ -422,6 +434,7 @@ service cloud.firestore {
         && data.fullAddress.size() >= 10;
       return isJobOwnerOnCreate()
         && !customerJobCreateForbiddenFields(data)
+        && !createClaimsPaymentOrProvider(data)
         && validCustomerJobDiscoveryStatus(data)
         && validCustomerJobOfferStatus(data)
         && (data.status == 'pending'
@@ -476,6 +489,7 @@ service cloud.firestore {
       let validUrgency = data.urgency == 'emergency'
         || data.urgencyType == 'emergency';
       return isJobOwnerOnCreate()
+        && !createClaimsPaymentOrProvider(data)
         && validUrgency
         && validStatus
         && data.isEmergency == true
@@ -690,38 +704,22 @@ service cloud.firestore {
         && isValidWorkflowMediaTransition(oldWorkflow, newWorkflow);
     }
 
-    function isValidCustomerOfferAcceptUpdate(jobData) {
-      return isJobCustomer(jobData)
-        && request.resource.data.acceptedProviderId is string
-        && request.resource.data.acceptedOfferId is string
-        && (
-          (
-            request.resource.data.status == 'payment_pending'
-            && request.resource.data.addressLocked == true
-          )
-          || (
-            request.resource.data.status == 'offer_accepted'
-            && request.resource.data.addressLocked == false
-          )
-        );
-    }
-
-    function isValidCustomerPaymentSuccessUpdate(jobData) {
-      return isJobCustomer(jobData)
-        && jobData.status in ['payment_pending', 'offer_accepted', 'active']
-        && request.resource.data.status == 'offer_accepted'
-        && request.resource.data.paymentStatus == 'odemeAlindi'
-        && request.resource.data.addressLocked == false
+    // Accepting an offer (acceptOfferForJob) and marking a job paid (the iyzico
+    // callback, markMockPaymentReceived) are server-only. Two former branches
+    // here let the customer mark their own job paid without paying, and write
+    // any field while "accepting".
+    //
+    // Super Test only: the payment stage reset (super_test_stage_service.dart).
+    function isSuperTestPaymentResetUpdate(jobData) {
+      return jobData.get('isTestData', false) == true
+        && request.resource.data.paymentStatus == 'not_started'
         && request.resource.data.diff(jobData).affectedKeys().hasOnly([
-          'status',
           'paymentStatus',
-          'paymentStage',
-          'addressLocked',
-          'fullAddressHidden',
-          'addressHiddenUntilPayment',
-          'lastStatusAt',
+          'isMockPayment',
+          'mockPaymentConfirmedAt',
           'updatedAt'
-        ]);
+        ])
+        && isSuperTestAccountUser();
     }
 
     function isValidCustomerOtpConfirmUpdate(jobData) {
@@ -1019,8 +1017,7 @@ service cloud.firestore {
         && resource.data.get('jobKind', '') != 'product_install'
         && request.resource.data.get('jobKind', '') != 'product_install' && (
         (isJobCustomer(resource.data) && (
-          isValidCustomerOfferAcceptUpdate(resource.data)
-          || isValidCustomerPaymentSuccessUpdate(resource.data)
+          isSuperTestPaymentResetUpdate(resource.data)
           || isValidCustomerOtpConfirmUpdate(resource.data)
           || isValidCustomerCancelUpdate(resource.data)
           || isValidCustomerCancelReviewRequestUpdate(resource.data)
@@ -1061,14 +1058,16 @@ service cloud.firestore {
 
       match /private/customer {
         allow read: if canReadJobPrivateCustomer(jobId);
-        allow create: if isSignedIn()
+        // The job decides whose record this is, not the uid in the written data.
+        allow create: if isJobCustomer(jobDoc(jobId))
           && (
             request.resource.data.customerId == request.auth.uid
             || ('userId' in request.resource.data
               && request.resource.data.userId == request.auth.uid)
           );
         allow update: if isSignedIn() && (
-          request.resource.data.customerId == request.auth.uid
+          (isJobCustomer(jobDoc(jobId))
+            && request.resource.data.customerId == request.auth.uid)
           || isActiveStaff()
         );
         allow delete: if false;
