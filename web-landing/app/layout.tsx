@@ -18,16 +18,16 @@ export const metadata: Metadata = {
     telephone: false,
   },
   title: {
-    default: "İzmir Usta ve Hizmet Platformu | Cleanza",
+    default: "Türkiye Geneli Usta ve Hizmet Platformu | Cleanza",
     template: "%s | Cleanza",
   },
   description:
-    "İzmir'de elektrik ve tadilat başta olmak üzere hizmet ihtiyacınızı oluşturun; uygunluğu doğrulanan bağımsız ustalardan teklif alın.",
+    "Türkiye genelinde büyüyen usta ve hizmet platformu: ilçenizde açık olan hizmetleri görün, onaylı ustaya ulaşın, işinizi uygulamadan takip edin.",
   alternates: { canonical: SITE_URL },
   openGraph: {
-    title: "İzmir Usta ve Hizmet Platformu | Cleanza",
+    title: "Türkiye Geneli Usta ve Hizmet Platformu | Cleanza",
     description:
-      "İzmir'de kontrollü pilot kapsamında hizmet talebi oluşturun, uygun ustalardan teklif alın.",
+      "Türkiye genelinde büyüyen usta ve hizmet platformu: ilçenizde açık olan hizmetleri görün, onaylı ustaya ulaşın, işinizi uygulamadan takip edin.",
     url: SITE_URL,
     siteName: "Cleanza",
     locale: "tr_TR",
@@ -36,8 +36,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "İzmir Usta ve Hizmet Platformu | Cleanza",
-    description: "İzmir'de kontrollü pilot hizmet talebi ve teklif platformu.",
+    title: "Türkiye Geneli Usta ve Hizmet Platformu | Cleanza",
+    description: "Türkiye genelinde büyüyen usta ve hizmet platformu: ilçenizde açık olan hizmetleri görün, onaylı ustaya ulaşın, işinizi uygulamadan takip edin.",
     images: ["/og-image.png"],
   },
   robots: { index: true, follow: true },

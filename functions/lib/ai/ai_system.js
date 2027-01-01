@@ -26,6 +26,7 @@ const https_1 = require("firebase-functions/v2/https");
 const market_location_management_1 = require("../admin/market_location_management");
 const staff_permissions_1 = require("../admin/staff_permissions");
 const create_customer_job_request_1 = require("../marketplace/create_customer_job_request");
+const usta_opening_1 = require("../marketplace/usta_opening");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const ai_core_1 = require("./ai_core");
 const pilot_core_1 = require("./pilot_core");
@@ -208,7 +209,9 @@ async function confirmCustomerAiDraftHandler(request) {
     const district = (0, ai_core_1.text)(draft.serviceDistrict);
     const environment = requestEnvironment(request);
     const testRunId = (0, ai_core_1.text)(request.data?.testRunId) || (0, ai_core_1.text)(row.testRunId);
-    await (0, market_location_management_1.assertMarketLocationAllowed)({
+    await (0, usta_opening_1.assertServiceRequestAllowed)({
+        categoryId: (0, ai_core_1.text)(draft.category),
+        needsSiteVisit: draft.discoveryRequired === true,
         city,
         district,
         action: 'normal_job',

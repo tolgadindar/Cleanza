@@ -61,7 +61,7 @@ type ActorTotals = {
   docRejected: number;
 };
 
-async function resolveRecipientEmail(): Promise<string> {
+export async function resolveRecipientEmail(): Promise<string> {
   const snap = await db().collection('system_settings').doc('ownerReports').get();
   const configured = String(snap.data()?.recipientEmail ?? '').trim();
   return configured || DEFAULT_RECIPIENT_EMAIL;

@@ -43,8 +43,8 @@ export default async function ServiceDetailPage({ params }: PageProps) {
     url,
     provider: { "@id": `${canonicalUrl("/")}/#organization` },
     areaServed: {
-      "@type": "City",
-      name: "İzmir",
+      "@type": "Country",
+      name: "Türkiye",
     },
     serviceType: service.shortName,
   };

@@ -8,14 +8,14 @@ import { Section } from "@/components/ContentBlocks";
 import JsonLd from "@/components/JsonLd";
 import PageShell from "@/components/PageShell";
 import { FAQ_ITEMS } from "@/lib/faq";
-import { PILOT_CITY, PILOT_DISCLAIMER } from "@/lib/pilot-locations";
+import { PILOT_DISCLAIMER } from "@/lib/pilot-locations";
 import { SERVICE_CATEGORIES } from "@/lib/services";
 import { fetchAvizeShowcase } from "@/lib/avize";
 import { APP_LINKS, GOOGLE_PLAY_URL, SITE_URL } from "@/lib/site";
 
-const HOME_TITLE = "İzmir Avize: Ürün ve Montaj Fiyatı";
+const HOME_TITLE = "Türkiye Geneli Usta ve Hizmet Platformu";
 const HOME_DESCRIPTION =
-  "İzmir'de avize, sarkıt ve plafonyer seç; ürün ve montaj toplam fiyatını gör. Siparişini online ver, usta gelip taksın.";
+  "Türkiye genelinde büyüyen usta ve hizmet platformu: ilçenizde açık olan hizmetleri görün, onaylı ustaya ulaşın, işinizi uygulamadan takip edin.";
 
 // Home page only; every other page keeps the layout's defaults.
 export const metadata: Metadata = {
@@ -102,12 +102,12 @@ export default async function HomePage() {
             </div>
           </div>
           <h2 className="max-w-3xl text-3xl font-bold leading-tight text-white sm:text-5xl">
-            İzmir&apos;de ihtiyacın olan hizmeti bul; teklifleri karşılaştır, işini takip et.
+            İhtiyacın olan hizmeti bul; teklifleri karşılaştır, işini takip et.
           </h2>
           <p className="max-w-2xl text-base text-white/85 sm:text-lg">
-            Cleanza, kontrollü İzmir pilotunda bağımsız ustalar ile müşterileri buluşturan bir
-            teknoloji platformudur. İlk kapasite Konak&apos;ta elektrik ve tadilat odağında açılır;
-            diğer kategori–ilçe eşleşmeleri uygunluk doğrulandıkça kademeli olarak eklenir.
+            Cleanza, bağımsız ustalar ile müşterileri buluşturan bir teknoloji platformudur.
+            Türkiye genelinde büyüyoruz: usta başvurusunu 81 ilden alıyoruz, ilçende fiyatını
+            yazan usta olunca o hizmet açılır.
           </p>
           <div className="flex flex-wrap gap-3">
             <CtaButton href={APP_LINKS.guestJobStart} trackingRole="customer">
@@ -219,8 +219,8 @@ export default async function HomePage() {
                 desc: "Riskli/düzenlemeye tabi kategorilerde (elektrik, gaz/kombi, ilaçlama vb.) usta mesleki yeterlilik belgesi olmadan teklif veremez.",
               },
               {
-                title: "Kontrollü, İzmir odaklı büyüme",
-                desc: "Tüm Türkiye'ye aynı anda değil; kapasitesi doğrulanan kategori–ilçe eşleşmeleri kademeli açılır — kalite hız uğruna feda edilmez.",
+                title: "Ustası olan ilçe açılır",
+                desc: "Usta başvurusu Türkiye'nin her ilinden alınır. Bir hizmet, o ilçe için fiyatını yazan onaylı usta olunca müşteriye açılır.",
               },
             ].map((item) => (
               <div key={item.title} className="rounded-2xl border border-white/10 bg-white/5 p-4">
@@ -272,7 +272,7 @@ export default async function HomePage() {
                   <div className="p-4">
                     <h3 className="font-semibold text-white group-hover:text-[var(--accent)]">{cat.name}</h3>
                     <p className="mt-1 text-sm text-white/75">{cat.summary}</p>
-                    {!cat.slug && <p className="mt-2 text-xs font-semibold text-[var(--accent)]">Kademeli pilot kapsamı</p>}
+                    {!cat.slug && <p className="mt-2 text-xs font-semibold text-[var(--accent)]">Uygunluk ilçeye göre değişir</p>}
                   </div>
                 </>
               );
@@ -306,7 +306,7 @@ export default async function HomePage() {
           </p>
           <ul className="list-disc space-y-2 pl-5">
             <li>Başvuru ve belge/referans inceleme</li>
-            <li>Hizmet kategorisi ve pilot bölge seçimi</li>
+            <li>Hizmet kategorisi, il ve ilçe seçimi</li>
             <li>Academy eğitimleri ve platform kuralları</li>
             <li>Onay sonrası teklif ve program disiplini</li>
           </ul>
@@ -330,8 +330,8 @@ export default async function HomePage() {
           </p>
           <CtaButton href={APP_LINKS.priceResearch} trackingRole="pricing">Uygulamada Fiyat Araştır</CtaButton>
         </Section>
-        <Section title="Pilot hizmet bölgeleri" id="pilot">
-          <p><strong>{PILOT_CITY} kontrollü pilot</strong> kapsamında kapasitesi doğrulanan kategori–ilçe eşleşmeleri kademeli açılır.</p>
+        <Section title="Hizmet bölgeleri" id="pilot">
+          <p><strong>Türkiye genelinde</strong> büyüyoruz. Bir ilçe için fiyatını yazan usta olunca o hizmet orada açılır.</p>
           <p className="text-sm text-white/70">{PILOT_DISCLAIMER}</p>
           <Link href="/hizmet-bolgeleri" className="inline-block font-semibold text-[var(--accent)] hover:underline">
             Bölge detayları →

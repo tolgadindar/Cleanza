@@ -11,6 +11,7 @@ import { assertMoneyEquation, isStrictIsolatedTest, minorToMoney, moneyToMinor }
 import { resolveClientIp } from './payment_helpers';
 import { assertLiveFinanceOwnership, assertPrivateFinanceIsolation, isApprovedFinanceProfile } from './provider_finance_private';
 import { assertMarketLocationAllowed } from '../admin/market_location_management';
+import { MARKET_OPENED_BY_USTA } from '../marketplace/usta_opening';
 import { assertFixedPriceOffer } from '../marketplace/fixed_price_orders';
 import { membershipCanFinance, resolveOrgMembership } from '../marketplace/organization_membership';
 import { assertCumulativeBudget } from '../marketplace/corporate_recurring_system';
@@ -274,7 +275,9 @@ export async function createIyzicoCheckoutSessionHandler(request: CallableReques
 
   const serviceCity = String(job.city ?? '').trim();
   const serviceDistrict = String(job.district ?? '').trim();
-  if (serviceCity && serviceDistrict && !fixedPriceOrder) {
+  // A request an usta's own district opened can also be paid, even if that usta has left since.
+  const openedByUsta = !productOrder && job.marketOpenedBy === MARKET_OPENED_BY_USTA;
+  if (serviceCity && serviceDistrict && !openedByUsta && !fixedPriceOrder) {
     await assertMarketLocationAllowed({
       city: serviceCity,
       district: serviceDistrict,

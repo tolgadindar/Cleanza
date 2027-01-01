@@ -10,6 +10,7 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FIXED_PRICE_SERVICES, FixedPriceJob } from './fixed_price_jobs';
 import { fixedPriceJob } from './fixed_price_core';
+import { withoutClosedPlaces } from './fixed_price_places';
 
 type Json = Record<string, unknown>;
 
@@ -236,8 +237,7 @@ export function orderingOpen(settings: Json, viewerId: string): boolean {
 /**
  * The districts of the usta's province where this viewer can order; empty =
  * closed. A district opens by itself: an usta who wrote a price and a service
- * fee for it is enough. Staff close a place with `closedPlaces`, "Ankara" or
- * "Ankara|Merkez": a district name alone exists in several provinces.
+ * fee for it is enough. Staff close a place with `closedPlaces`.
  */
 export function openOrderDistricts(
   settings: Json,
@@ -248,8 +248,7 @@ export function openOrderDistricts(
   // A test account tries the flow with a test usta before it opens.
   if (viewer.isTest) return [...served];
   if (!orderingOpen(settings, viewer.id)) return [];
-  const closed = new Set(Array.isArray(settings.closedPlaces) ? settings.closedPlaces.map(text) : []);
-  return closed.has(city) ? [] : served.filter((district) => !closed.has(`${city}|${district}`));
+  return withoutClosedPlaces(settings, city, served);
 }
 
 /**

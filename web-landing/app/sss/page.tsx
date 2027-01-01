@@ -25,7 +25,7 @@ export default function SssPage() {
   return (
     <PageShell breadcrumbs={[{ label: "Ana Sayfa", href: "/" }, { label: "SSS" }]}>
       <JsonLd data={faqJsonLd} />
-      <PageTitle title="Sık sorulan sorular" lead="Pilot döneminde en çok sorulan konular." />
+      <PageTitle title="Sık sorulan sorular" lead="En çok sorulan konular." />
       <div className="space-y-4">
         {FAQ_ITEMS.map((item) => (
           <article key={item.q} className="backdrop-card rounded-2xl p-5">

@@ -2,7 +2,7 @@ import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https
 
 import { adminFieldValue, adminFirestore, adminTimestamp } from '../test_accounts/admin_sdk';
 import { assertLegalRequirements, LegalProtectedAction } from '../legal/legal_acceptance_assert';
-import { deriveServiceId } from './discovery_rules';
+import { deriveServiceId, requiresDiscoveryForJob } from './discovery_rules';
 import { jobCreateContext, throwJobCreateError } from './job_create_errors';
 import {
   buildPublicLocationText,
@@ -14,7 +14,7 @@ import {
   resolveServiceAvailability,
   UNAVAILABLE_MESSAGE,
 } from './resolve_service_availability';
-import { assertMarketLocationAllowed } from '../admin/market_location_management';
+import { assertServiceRequestAllowed, MARKET_OPENED_BY_USTA } from './usta_opening';
 import { hasText } from './text_normalize';
 import { assertCustomerOpenJobLimit } from './customer_open_jobs_policy';
 import {
@@ -475,16 +475,21 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
   }
 
   let marketCategoryOverrides: Record<string, boolean> = {};
+  let marketOpenedByUsta = false;
   try {
-    const marketResult = await assertMarketLocationAllowed({
+    const marketResult = await assertServiceRequestAllowed({
       city,
       district,
+      categoryId: categoryId || categoryName,
+      needsSiteVisit:
+        clientRequiresDiscovery || requiresDiscoveryForJob({ categoryId, categoryName, serviceId, serviceName }),
       action: isEmergency ? 'emergency_job' : 'normal_job',
       environment: sandbox.sandboxEnvironment,
       testRunId: sandbox.sandboxTestRunId,
       sandboxReadsLiveMarket: true,
     });
     marketCategoryOverrides = marketResult.categoryOverrides;
+    marketOpenedByUsta = marketResult.openedByUsta;
   } catch (error) {
     if (!isFixedPriceOrder || !(error instanceof HttpsError) || error.code !== 'failed-precondition') {
       const message = error instanceof Error ? error.message : UNAVAILABLE_MESSAGE;
@@ -660,6 +665,8 @@ export async function handleCreateCustomerJobRequest(request: CallableRequest) {
   if (requiresDiscovery) {
     payload.discoveryStatus = 'waiting_operator_requests';
   }
+  // Lets the payment through later although the district itself is closed (iyzico_checkout.ts).
+  if (marketOpenedByUsta) payload.marketOpenedBy = MARKET_OPENED_BY_USTA;
   if (customerEmail) payload.customerEmail = customerEmail;
   if (customerPhone) payload.customerPhone = customerPhone;
   if (user.isTestAccount === true) {

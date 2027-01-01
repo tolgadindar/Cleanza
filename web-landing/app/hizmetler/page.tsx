@@ -11,8 +11,8 @@ import { buildPageMetadata } from "@/lib/seo";
 import { APP_LINKS, canonicalUrl } from "@/lib/site";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "İzmir Usta ve Hizmet Kategorileri",
-  description: "İzmir'de elektrik, tadilat, tesisat, temizlik ve diğer Cleanza hizmet kategorilerini inceleyin; güncel uygunluğu adresinizle kontrol edin.",
+  title: "Usta ve Hizmet Kategorileri",
+  description: "Elektrik, tadilat, tesisat, temizlik ve diğer Cleanza hizmet kategorilerini inceleyin; güncel uygunluğu adresinizle kontrol edin.",
   path: "/hizmetler",
 });
 
@@ -27,7 +27,7 @@ const serviceJsonLd = {
       name: cat.name,
       description: cat.summary,
       provider: { "@id": `${canonicalUrl("/")}/#organization` },
-      areaServed: "İzmir, Türkiye",
+      areaServed: "Türkiye",
     },
   })),
 };
@@ -38,7 +38,7 @@ export default function HizmetlerPage() {
       <JsonLd data={serviceJsonLd} />
       <PageTitle
         title="Hizmet kategorileri"
-        lead="Aşağıdaki kategoriler Cleanza uygulamasında talep oluşturabileceğiniz hizmet alanlarıdır. Uygunluk konum ve pilot kapsama göre değişebilir."
+        lead="Aşağıdaki kategoriler Cleanza uygulamasında talep oluşturabileceğiniz hizmet alanlarıdır. Uygunluk ilçeye göre değişir."
       />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {SERVICE_CATEGORIES.map((cat) => {
@@ -67,7 +67,7 @@ export default function HizmetlerPage() {
                     Kapsam ve hazırlık bilgileri →
                   </Link>
                 ) : (
-                  <p className="mt-3 text-sm font-semibold text-[var(--accent)]">Kademeli pilot kapsamı · Uygunluk uygulamada kontrol edilir</p>
+                  <p className="mt-3 text-sm font-semibold text-[var(--accent)]">Uygunluk ilçeye göre değişir, uygulamada kontrol edilir</p>
                 )}
               </div>
             </article>

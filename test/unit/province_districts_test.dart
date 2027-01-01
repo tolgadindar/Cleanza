@@ -48,6 +48,18 @@ void main() {
     });
   }
 
+  test('a customer can pick a neighborhood in every district of Türkiye', () {
+    final problems = <String>[
+      for (final MapEntry(key: city, value: districts) in server.entries)
+        for (final district in districts as List)
+          if (((localities[city] as Map?)?[district] as List?)?.isEmpty ?? true) '$city/$district',
+      for (final MapEntry(key: city, value: districts) in localities.entries)
+        for (final district in (districts as Map).keys)
+          if (!_plain(server[city] as List).contains(_plain([district]).single)) 'unknown $city/$district',
+    ];
+    expect(problems, isEmpty);
+  });
+
   test('no district of one of these provinces is accepted in another', () {
     for (final city in _official.keys) {
       for (final other in _official.keys.where((c) => c != city)) {

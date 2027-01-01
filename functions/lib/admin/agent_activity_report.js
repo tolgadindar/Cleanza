@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.sendAgentActivityReportNow = exports.sendDailyAgentActivityReport = void 0;
+exports.resolveRecipientEmail = resolveRecipientEmail;
 exports.applyRowToTotals = applyRowToTotals;
 exports.filterRealRows = filterRealRows;
 exports.officeSummaryLine = officeSummaryLine;

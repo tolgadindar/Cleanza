@@ -43,7 +43,7 @@ const discovery_rules_1 = require("./discovery_rules");
 const job_create_errors_1 = require("./job_create_errors");
 const job_private_data_1 = require("./job_private_data");
 const resolve_service_availability_1 = require("./resolve_service_availability");
-const market_location_management_1 = require("../admin/market_location_management");
+const usta_opening_1 = require("./usta_opening");
 const text_normalize_1 = require("./text_normalize");
 const customer_open_jobs_policy_1 = require("./customer_open_jobs_policy");
 const phone_verification_core_1 = require("../identity/phone_verification_core");
@@ -467,16 +467,20 @@ async function handleCreateCustomerJobRequest(request) {
         });
     }
     let marketCategoryOverrides = {};
+    let marketOpenedByUsta = false;
     try {
-        const marketResult = await (0, market_location_management_1.assertMarketLocationAllowed)({
+        const marketResult = await (0, usta_opening_1.assertServiceRequestAllowed)({
             city,
             district,
+            categoryId: categoryId || categoryName,
+            needsSiteVisit: clientRequiresDiscovery || (0, discovery_rules_1.requiresDiscoveryForJob)({ categoryId, categoryName, serviceId, serviceName }),
             action: isEmergency ? 'emergency_job' : 'normal_job',
             environment: sandbox.sandboxEnvironment,
             testRunId: sandbox.sandboxTestRunId,
             sandboxReadsLiveMarket: true,
         });
         marketCategoryOverrides = marketResult.categoryOverrides;
+        marketOpenedByUsta = marketResult.openedByUsta;
     }
     catch (error) {
         if (!isFixedPriceOrder || !(error instanceof https_1.HttpsError) || error.code !== 'failed-precondition') {
@@ -637,6 +641,9 @@ async function handleCreateCustomerJobRequest(request) {
     if (requiresDiscovery) {
         payload.discoveryStatus = 'waiting_operator_requests';
     }
+    // Lets the payment through later although the district itself is closed (iyzico_checkout.ts).
+    if (marketOpenedByUsta)
+        payload.marketOpenedBy = usta_opening_1.MARKET_OPENED_BY_USTA;
     if (customerEmail)
         payload.customerEmail = customerEmail;
     if (customerPhone)

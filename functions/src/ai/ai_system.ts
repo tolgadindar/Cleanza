@@ -5,12 +5,12 @@ import { randomUUID } from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import {
-  assertMarketLocationAllowed,
   buildIzmirPilotStatus,
   countEnabledIzmirConsumerDistricts,
 } from '../admin/market_location_management';
 import { assertStaffPermission, loadStaffContext } from '../admin/staff_permissions';
 import { handleCreateCustomerJobRequest } from '../marketplace/create_customer_job_request';
+import { assertServiceRequestAllowed } from '../marketplace/usta_opening';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 import {
   AI_MODEL_POLICY,
@@ -232,7 +232,9 @@ export async function confirmCustomerAiDraftHandler(request: CallableRequest) {
   const district = text(draft.serviceDistrict);
   const environment = requestEnvironment(request);
   const testRunId = text(request.data?.testRunId) || text(row.testRunId);
-  await assertMarketLocationAllowed({
+  await assertServiceRequestAllowed({
+    categoryId: text(draft.category),
+    needsSiteVisit: draft.discoveryRequired === true,
     city,
     district,
     action: 'normal_job',
