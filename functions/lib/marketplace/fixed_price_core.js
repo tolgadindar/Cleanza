@@ -11,6 +11,8 @@ exports.fixedPriceCustomerTotal = fixedPriceCustomerTotal;
 exports.publicProviderName = publicProviderName;
 exports.publicProviderProfile = publicProviderProfile;
 exports.fixedPriceCatalog = fixedPriceCatalog;
+exports.pricedCoverage = pricedCoverage;
+exports.pricedUstasOf = pricedUstasOf;
 exports.compareFixedPrices = compareFixedPrices;
 exports.missingFixedPriceStep = missingFixedPriceStep;
 exports.fixedPriceProgress = fixedPriceProgress;
@@ -196,13 +198,55 @@ function fixedPriceCatalog() {
     }));
 }
 /**
+ * What an usta opens with their prices, or null. The owner's rule (1 Jan 2027):
+ * a district is open for a category only while an usta with a price in that
+ * category goes there; an approved usta without a price opens nothing. This is
+ * the one definition: the customer's list and the opening of places for
+ * requests and ads both ask here. Prices nobody confirmed lately and paused or
+ * suspended ustas do not count. Test accounts are the caller's to keep apart.
+ */
+function pricedCoverage(user, saved, nowMs) {
+    const city = (0, tr_provinces_1.canonicalProvince)(saved.city);
+    if (!city || !(0, provider_match_helpers_1.isActiveProvider)({ ...user, uid: '' }) || isStalePrice(saved.confirmedAtMs, nowMs))
+        return null;
+    const jobs = fixedPriceJobsFor(user).filter((job) => saved.prices[job.id] !== undefined);
+    const districts = Object.keys(saved.fees);
+    if (jobs.length === 0 || districts.length === 0)
+        return null;
+    return { city, districts, serviceIds: [...new Set(jobs.map((job) => job.serviceId))] };
+}
+const isCompared = ({ user, saved }, city, forTest) => saved.city === city && (user.isTestAccount === true) === forTest;
+/**
+ * Every usta with a price who goes to the district, whatever the job. An usta
+ * without a price is left out (owner decision 1 Jan 2027).
+ */
+function pricedUstasOf(params) {
+    const { city, district, config, forTest = false } = params;
+    const profiles = params.ustas
+        .filter((usta) => isCompared(usta, city, forTest))
+        .map(({ providerId, user, saved }) => publicProviderProfile(providerId, user, saved, config))
+        .filter((profile) => profile.services.length > 0);
+    const ustas = profiles
+        .filter(({ totals }) => totals[district] !== undefined)
+        .map(({ providerId, name, photoUrl, services, totals }) => ({
+        providerId,
+        name,
+        photoUrl,
+        services: services.map((service) => service.name),
+        jobs: services.flatMap((service) => service.jobs).map(({ id, title }) => ({ title, total: totals[district][id] })),
+    }))
+        .sort((a, b) => b.jobs.length - a.jobs.length || a.name.localeCompare(b.name, 'tr'));
+    const others = new Set(profiles.flatMap(({ totals }) => Object.keys(totals)));
+    return { ustas, otherDistricts: ustas.length > 0 ? [] : [...others].sort((a, b) => a.localeCompare(b, 'tr')) };
+}
+/**
  * One job in one district across ustas, in customer totals. No average and no
  * "cheapest" label: the range a customer sees is the first and last offer.
  */
 function compareFixedPrices(params) {
     const { ustas, jobId, city, district, config, forTest = false } = params;
     const priced = ustas
-        .filter(({ user, saved }) => saved.city === city && (user.isTestAccount === true) === forTest)
+        .filter((usta) => isCompared(usta, city, forTest))
         .map(({ providerId, user, saved }) => ({ saved, profile: publicProviderProfile(providerId, user, saved, config) }))
         .filter(({ profile }) => profile.services.some((service) => service.jobs.some((job) => job.id === jobId)));
     const offers = priced
