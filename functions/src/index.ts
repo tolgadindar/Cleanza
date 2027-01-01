@@ -292,6 +292,7 @@ import {
   getMyFixedPrices,
   getPublicProviderProfile,
   listProviderFixedPrices,
+  markFixedPriceContact,
   setMyFixedPrices,
   suggestFixedPriceJob,
 } from './marketplace/fixed_price_catalog';
@@ -953,6 +954,7 @@ export {
   getMyFixedPrices,
   getPublicProviderProfile,
   listProviderFixedPrices,
+  markFixedPriceContact,
   setMyFixedPrices,
   suggestFixedPriceJob,
 };

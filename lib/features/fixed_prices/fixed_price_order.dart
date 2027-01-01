@@ -49,11 +49,30 @@ class FixedPriceOrderOptions {
   final int maxQuantity;
 }
 
+/// The separate yes to "the service fee may stay with the usta". Text, version
+/// and amount come from the server (feeConsentFor); the version and amount go back.
+class FixedPriceFeeConsent {
+  const FixedPriceFeeConsent({required this.version, required this.fee, required this.text});
+
+  factory FixedPriceFeeConsent.fromMap(Map<dynamic, dynamic> map) =>
+      FixedPriceFeeConsent(version: '${map['version']}', fee: map['fee'] as num, text: '${map['text']}');
+
+  final String version;
+  final num fee;
+  final String text;
+
+  bool sameAs(FixedPriceFeeConsent? other) => other?.version == version && other?.fee == fee;
+}
+
+/// What a basket costs in one district; [feeConsent] is null when the usta comes for free.
+typedef FixedPriceQuote = ({num total, FixedPriceFeeConsent? feeConsent});
+
 /// A finished basket on its way to the photo, address and login steps.
 class FixedPriceOrderDraft {
   const FixedPriceOrderDraft({
     required this.providerId,
     required this.providerName,
+    required this.city,
     required this.district,
     required this.categoryName,
     required this.title,
@@ -61,12 +80,12 @@ class FixedPriceOrderDraft {
     required this.answers,
     required this.answerLines,
     required this.total,
+    this.feeConsent,
   });
-
-  static const city = 'İzmir';
 
   final String providerId;
   final String providerName;
+  final String city;
   final String district;
 
   /// The intake form's category; the server decides the job's own service.
@@ -81,6 +100,9 @@ class FixedPriceOrderDraft {
   final Map<String, String> answerLines;
   final num total;
 
+  /// Ticked by the customer; null when there was nothing to agree to.
+  final FixedPriceFeeConsent? feeConsent;
+
   static List<Map<String, Object>> itemsOf(Map<String, int> quantities) =>
       [for (final e in quantities.entries) {'jobId': e.key, 'quantity': e.value}];
 
@@ -90,6 +112,7 @@ class FixedPriceOrderDraft {
         'items': itemsOf(quantities),
         'answers': answers,
         'seenTotal': total,
+        if (feeConsent case final consent?) 'feeConsent': {'version': consent.version, 'fee': consent.fee},
       };
 }
 

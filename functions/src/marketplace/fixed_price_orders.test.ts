@@ -28,7 +28,7 @@ const ref = (path: string): any => ({
   id: path.split('/').pop(),
   collection: (name: string) => collection(`${path}/${name}`),
   get: async () => ({ exists: store.has(path), data: () => store.get(path) }),
-  set: (d: Doc) => void store.set(path, merge({}, d)),
+  set: async (d: Doc, options?: Doc) => void store.set(path, merge(options?.merge ? store.get(path) ?? {} : {}, d)),
   update: (d: Doc) => {
     assert.ok(store.has(path), `update of missing ${path}`);
     store.set(path, merge(store.get(path)!, d));
@@ -39,7 +39,7 @@ const collection = (col: string): any => ({
   where: (field: string, op: string, value: any) => ({
     get: async () => {
       const docs = [...store]
-        .filter(([p, d]) => p.startsWith(`${col}/`) && (op === 'in' ? value.includes(d[field]) : d[field] === value))
+        .filter(([p, d]) => p.startsWith(`${col}/`) && (op === 'in' ? value.includes(d[field]) : op === 'array-contains' ? Boolean(d[field]?.includes(value)) : d[field] === value))
         .map(([p]) => ({ id: p.split('/').pop(), ref: ref(p), data: () => store.get(p) }));
       return { docs, empty: !docs.length };
     },
@@ -79,7 +79,12 @@ let phoneVerified = true;
 phone.loadTrustedPhoneState = async () => ({ phoneVerified, phoneNumberE164: '' });
 phone.assertProviderCanSubmitOffer = async () => undefined;
 require('../legal/legal_acceptance_assert').assertLegalRequirements = async (input: Doc) => void legalInputs.push(input);
-require('../admin/market_location_management').assertMarketLocationAllowed = async () => ({ categoryOverrides: {} });
+/** null = the staff have opened the place; else the refusal carries what they set by hand. */
+let marketClosed: Doc | null = null;
+require('../admin/market_location_management').assertMarketLocationAllowed = async () => {
+  if (marketClosed) throw new HttpsError('failed-precondition', 'Henüz açık değil.', { categoryOverrides: marketClosed });
+  return { categoryOverrides: {} };
+};
 require('./resolve_service_availability').resolveServiceAvailability = async () => {
   throw new Error('an order looks for no other usta');
 };
@@ -119,6 +124,7 @@ const TV = { tv_askisi: { boyut: 'kadar65', zemin: 'beton' } };
 /** 600 + 2 x 200 + 250 service fee = 1250 for the usta, 1475 for the customer. */
 const basket = [{ jobId: 'tv_askisi', quantity: 1 }, { jobId: 'raf', quantity: 2 }];
 const answers = { ...TV, raf: { zemin: 'beton' } };
+const FEE_CONSENT = { version: core.FEE_CONSENT_VERSION, fee: 250 };
 const quote = (uid: string | null, extra: Doc = {}) =>
   orders.quoteFixedPriceOrderHandler(as(uid, { providerId: 'usta1', district: 'Bornova', items: basket, ...extra }));
 const place = (order: Doc = {}, job: Doc = {}, uid = 'musteri') =>
@@ -126,7 +132,7 @@ const place = (order: Doc = {}, job: Doc = {}, uid = 'musteri') =>
     jobId: 'is1', city: 'İzmir', district: 'Bornova', neighborhood: 'Kazımdirik', categoryId: 'temizlik',
     categoryName: 'Temizlik', serviceName: 'Ev', description: 'müşterinin yazdığı', fullAddress: 'Gizli Sokak No 1 Daire 2',
     media: [{ url: 'https://firebasestorage.googleapis.com/a.jpg' }],
-    fixedPriceOrder: { providerId: 'usta1', items: basket, answers, seenTotal: 1475, ...order },
+    fixedPriceOrder: { providerId: 'usta1', items: basket, answers, seenTotal: 1475, feeConsent: FEE_CONSENT, ...order },
     ...job,
   }));
 const respond = (accept: boolean, reason?: string, uid = 'usta1') =>
@@ -143,8 +149,9 @@ beforeEach(() => {
   notices.length = 0;
   staffAlerts.length = 0;
   gateBlock = '';
+  marketClosed = null;
   phoneVerified = true;
-  store.set('system_settings/fixedPrices', { customerOpen: true, orderDistricts: ['Bornova', 'Konak'] });
+  store.set('system_settings/fixedPrices', { customerOpen: true, orderOpen: true });
   store.set('users/usta1', {
     userType: 'provider', providerStatus: 'approved', city: 'İzmir', serviceCategories: ['montaj', 'elektrik'],
     firstName: 'Mehmet', lastName: 'Kaya', phoneNumber: '+905550000000',
@@ -152,7 +159,7 @@ beforeEach(() => {
   store.set('providerFinancePrivate/usta1', { subMerchantKey: 'key' });
   store.set('providerFixedPrices/usta1', {
     city: 'İzmir', prices: { tv_askisi: 600, raf: 200, avize_takma: 500, kitaplik: 900 }, fees: { Bornova: 250, Buca: 0 },
-    jobIds: ['tv_askisi', 'raf'],
+    jobIds: ['tv_askisi', 'raf', 'kitaplik'],
   });
   store.set('users/musteri', { userType: 'customer', firstName: 'Ayşe', lastName: 'Yılmaz', phoneNumber: '+905551112233' });
 });
@@ -185,7 +192,7 @@ describe('the ten orderable jobs', () => {
 
 describe('ordering at a fixed price', () => {
   it('goes from the price to a pending offer the customer can pay', async () => {
-    assert.deepEqual(await quote('musteri'), { total: 1475 });
+    assert.deepEqual(await quote('musteri'), { total: 1475, feeConsent: core.feeConsentFor(250) });
     const created = await place();
     assert.equal(created.projectDeskReview, false);
 
@@ -232,17 +239,98 @@ describe('ordering at a fixed price', () => {
     assert.equal(await orders.runFixedPriceOrderExpiry(Date.now() + 1000 * HOUR), 0, 'an accepted order never expires');
   });
 
-  it('stays closed until the switch and the district are both on', async () => {
-    for (const settings of [undefined, { customerOpen: false, orderDistricts: ['Bornova'] }, { customerOpen: true }]) {
+  it('stays closed until both switches are on, then opens where the usta has a price', async () => {
+    for (const settings of [undefined, { orderOpen: true }, { customerOpen: true }, { customerOpen: true, orderDistricts: ['Bornova'] }]) {
       if (settings) store.set('system_settings/fixedPrices', settings);
       else store.delete('system_settings/fixedPrices');
       await assert.rejects(quote('musteri'), /henüz açık değil/);
       await assert.rejects(place(), /henüz açık değil/);
     }
-    store.set('system_settings/fixedPrices', { customerOpen: true, orderDistricts: ['Bornova'] });
-    await assert.rejects(quote('musteri', { district: 'Buca' }), /bu ilçede/);
-    assert.equal((await getPublicProviderProfileHandler(as('musteri', { providerId: 'usta1' }))).order.districts.join(), 'Bornova');
+    const open = { customerOpen: true, orderOpen: true };
+    store.set('system_settings/fixedPrices', open);
+    await assert.rejects(quote('musteri', { district: 'Konak' }), /bu ilçede/);
+    const districts = async () =>
+      (await getPublicProviderProfileHandler(as('musteri', { providerId: 'usta1' }))).order?.districts.join() ?? null;
+    assert.equal(await districts(), 'Bornova,Buca');
+    store.set('system_settings/fixedPrices', { ...open, closedPlaces: ['İzmir|Bornova', 'Ankara'] });
+    assert.equal(await districts(), 'Buca');
+    store.set('system_settings/fixedPrices', { ...open, closedPlaces: ['İzmir'] });
+    assert.equal(await districts(), null);
     assert.ok(!store.has('jobs/is1'));
+  });
+
+  it('works in any province, and a district of the same name elsewhere is another place', async () => {
+    store.set('users/usta1', { ...store.get('users/usta1'), city: 'Artvin' });
+    store.set('providerFixedPrices/usta1', { ...store.get('providerFixedPrices/usta1'), city: 'Artvin', fees: { Merkez: 250, Kemalpaşa: 250 } });
+    marketClosed = {};
+    await assert.rejects(place({}, { city: 'İzmir', district: 'Kemalpaşa' }), /bu ilçede/);
+    await assert.rejects(place({}, { city: 'Rize', district: 'Merkez' }), /bu ilçede/);
+    await place({}, { city: 'Artvin', district: 'Merkez' });
+    assert.deepEqual([order().city, order().district, job().status], ['Artvin', 'Merkez', 'open']);
+  });
+
+  it('opens a district the staff have not opened, but not a category they closed by hand', async () => {
+    marketClosed = { montaj: false };
+    await assert.rejects(place(), /şu an kapalı/);
+    marketClosed = {};
+    await assert.rejects(handleCreateCustomerJobRequest(as('musteri', {
+      jobId: 'is2', city: 'İzmir', district: 'Bornova', categoryId: 'montaj', categoryName: 'Montaj',
+      description: 'sıradan bir talep', fullAddress: 'Gizli Sokak No 1 Daire 2', media: [{ url: 'https://firebasestorage.googleapis.com/a.jpg' }],
+    })), /Henüz açık değil/, 'an ordinary request still follows the market list');
+    await place();
+    assert.equal(job().status, 'open');
+  });
+
+  it('needs the separate yes to the service fee, for the fee of today', async () => {
+    for (const feeConsent of [undefined, { version: 'eski', fee: 250 }, { ...FEE_CONSENT, fee: 100 }]) {
+      await assert.rejects(place({ feeConsent }), /onay kutusunu/);
+    }
+    await place();
+    assert.equal(order().feeConsent.fee, 250);
+    assert.match(order().feeConsent.text, /250 TL servis ücretinin ustada kalmasını/);
+    assert.ok(order().feeConsent.acceptedAt);
+    // Free of charge in Buca: nothing to agree to.
+    assert.equal((await quote('musteri', { district: 'Buca' })).feeConsent, null);
+  });
+
+  it('sells no price the usta has not confirmed for 60 days', async () => {
+    const saved = store.get('providerFixedPrices/usta1')!;
+    const confirmed = (days: number) =>
+      store.set('providerFixedPrices/usta1', { ...saved, confirmedAt: { toMillis: () => Date.now() - days * 24 * HOUR } });
+    confirmed(61);
+    await assert.rejects(quote('musteri'), /henüz açık değil/);
+    await assert.rejects(getPublicProviderProfileHandler(as('musteri', { providerId: 'usta1' })), /bulunamadı/);
+    confirmed(59);
+    assert.equal((await quote('musteri')).total, 1475);
+  });
+
+  it('pays only the amount the usta said yes to', async () => {
+    assert.equal(await orders.assertFixedPriceOffer('is1', 'x', {}), false, 'an ordinary job');
+    await place();
+    await assert.rejects(orders.assertFixedPriceOffer('is1', 'x', { price: 1250 }), /doğrulanamadı/, 'before the yes');
+    await respond(true);
+    const [offer] = offers();
+    assert.equal(await orders.assertFixedPriceOffer('is1', offer.id, offer), true);
+    await assert.rejects(orders.assertFixedPriceOffer('is1', offer.id, { ...offer, providerAmount: 1 }), /doğrulanamadı/);
+    await assert.rejects(orders.assertFixedPriceOffer('is1', 'baska', offer), /doğrulanamadı/);
+  });
+
+  it('marks in the comparison who can take the order, those first', async () => {
+    const copy = (id: string, prices: Doc, extra: Doc = {}) => {
+      store.set(`users/${id}`, { ...store.get('users/usta1'), firstName: id, ...extra });
+      store.set(`providerFixedPrices/${id}`, { ...store.get('providerFixedPrices/usta1'), prices });
+      store.set(`providerFinancePrivate/${id}`, { subMerchantKey: 'key' });
+    };
+    copy('mesgul', { raf: 100 }, { activeJobId: 'baska' });
+    copy('pahali', { raf: 900 });
+    const compare = async (jobId: string) => {
+      const found = await getFixedPriceComparisonHandler(as('musteri', { jobId, city: 'İzmir', district: 'Bornova' }));
+      return [found.ordering, ...found.offers.map((o: Doc) => [o.providerId, o.canOrder].join(' '))];
+    };
+    assert.deepEqual(await compare('raf'), [true, 'usta1 true', 'pahali true', 'mesgul false']);
+    assert.deepEqual(await compare('kitaplik'), [false, 'usta1 false'], 'on the list, but not orderable yet');
+    store.set('system_settings/fixedPrices', { customerOpen: true });
+    assert.deepEqual((await compare('raf'))[0], false);
   });
 
   it('lets a test account try it while closed, with test ustas only', async () => {

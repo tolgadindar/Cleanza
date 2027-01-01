@@ -27,6 +27,7 @@ const tr_provinces_1 = require("../admin/tr_provinces");
 const phone_verification_core_1 = require("../identity/phone_verification_core");
 const provider_finance_private_1 = require("../payments/provider_finance_private");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
+const fixed_price_stats_1 = require("./fixed_price_stats");
 const provider_lead_follow_up_1 = require("./provider_lead_follow_up");
 const provider_outreach_1 = require("./provider_outreach");
 const query_pages_1 = require("./query_pages");
@@ -190,7 +191,7 @@ async function listUstaFollowUpsHandler(request) {
         (0, query_pages_1.allDocs)(db().collection('users').where('userType', '==', 'provider')),
         db().collection('providerFinancePrivate').get(),
         db().collection('ustaFollowUps').get(),
-        db().collection('providerFixedPriceStats').get(),
+        db().collection(fixed_price_stats_1.PRICE_STATS).get(),
         db().collection('staff').get(),
     ]);
     const byId = (snap) => new Map(snap.docs.map((d) => [d.id, d.data()]));
@@ -231,6 +232,10 @@ async function recordUstaFollowUpHandler(request) {
             contacts: (0, admin_sdk_1.adminFieldValue)().arrayUnion({ at: now, result, step: need.step, staffId: staff.uid }),
             updatedAt: now,
         }, { merge: true });
+        // Approved ustas may be on the price list too: it pauses after a contact.
+        if (need.step === 'finance') {
+            tx.set(db().collection(fixed_price_stats_1.PRICE_STATS).doc(providerId), { contactedAt: now, contactedBy: staff.uid }, { merge: true });
+        }
         // The onboarding cron reads `staffContactAt`, so Elif does not ring the same day.
         tx.update(userRef, {
             staffContactAt: now,

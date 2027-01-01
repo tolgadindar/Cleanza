@@ -82,6 +82,10 @@ class FixedPriceReminderCard extends ConsumerWidget {
             title: 'Ustam, iş fiyatların eksik.',
             body: 'Yaptığın 3-5 işe fiyat yazarak başla. Fiyatı sen belirlersin.',
           ),
+        FixedPriceStep.confirm => (
+            title: 'Ustam, fiyatların hâlâ geçerli mi?',
+            body: 'Fiyatlarına bak, gerekirse değiştir ve Kaydet’e bas. 60 gün onaylanmayan fiyat müşteriye gösterilmez.',
+          ),
       };
 
   @override

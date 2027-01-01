@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.setProviderTravelCity = void 0;
 exports.provinceAt = provinceAt;
+exports.districtsNearFirst = districtsNearFirst;
 exports.setProviderTravelCityHandler = setProviderTravelCityHandler;
 /**
  * An usta away from home opens the province they are in for bids. The province
@@ -50,6 +51,31 @@ function provinceAt(latitude, longitude) {
         }
     }
     return null;
+}
+/**
+ * The districts of one province from near to far, seen from `from`, measured
+ * between their middles. Where we have no borders the order is alphabetical.
+ */
+function districtsNearFirst(province, from, names) {
+    const districts = loadAreas().areas[province] ?? {};
+    const middle = (name) => {
+        const points = (districts[name] ?? []).flatMap((rings) => rings[0] ?? []);
+        if (!points.length)
+            return null;
+        let lat = 0, lng = 0;
+        for (let i = 0; i < points.length; i += 2) {
+            lat += points[i];
+            lng += points[i + 1];
+        }
+        return [(2 * lat) / points.length, (2 * lng) / points.length];
+    };
+    const start = middle(from);
+    const distance = new Map(names.map((name) => {
+        const to = start && middle(name);
+        // 0.78: a degree of longitude against one of latitude in Türkiye.
+        return [name, to ? Math.hypot(to[0] - start[0], (to[1] - start[1]) * 0.78) : Number.MAX_VALUE];
+    }));
+    return [...names].sort((a, b) => distance.get(a) - distance.get(b) || a.localeCompare(b, 'tr'));
 }
 /** `{ close: true }`, or the position: `{ latitude, longitude, accuracy, mocked }`. */
 async function setProviderTravelCityHandler(request) {

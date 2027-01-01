@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.listProviderFixedPrices = exports.getFixedPriceComparison = exports.getPublicProviderProfile = exports.suggestFixedPriceJob = exports.fixedPriceReminder = exports.setMyFixedPrices = exports.getMyFixedPrices = void 0;
+exports.listProviderFixedPrices = exports.markFixedPriceContact = exports.getFixedPriceComparison = exports.getPublicProviderProfile = exports.suggestFixedPriceJob = exports.fixedPriceReminder = exports.setMyFixedPrices = exports.getMyFixedPrices = void 0;
 exports.getMyFixedPricesHandler = getMyFixedPricesHandler;
 exports.setMyFixedPricesHandler = setMyFixedPricesHandler;
 exports.fixedPriceReminderHandler = fixedPriceReminderHandler;
@@ -8,6 +8,7 @@ exports.suggestFixedPriceJobHandler = suggestFixedPriceJobHandler;
 exports.getPublicProviderProfileHandler = getPublicProviderProfileHandler;
 exports.getFixedPriceComparisonHandler = getFixedPriceComparisonHandler;
 exports.listProviderFixedPricesHandler = listProviderFixedPricesHandler;
+exports.markFixedPriceContactHandler = markFixedPriceContactHandler;
 /**
  * "Fiyatlarım": the usta's fixed prices and district service fees.
  *
@@ -25,14 +26,16 @@ const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const fixed_price_core_1 = require("./fixed_price_core");
 const fixed_price_jobs_1 = require("./fixed_price_jobs");
+const fixed_price_order_core_1 = require("./fixed_price_order_core");
 const fixed_price_orders_1 = require("./fixed_price_orders");
+const fixed_price_stats_1 = require("./fixed_price_stats");
 const product_order_core_1 = require("./product_order_core");
 const provider_match_helpers_1 = require("./provider_match_helpers");
+const provider_travel_city_1 = require("./provider_travel_city");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const priceRef = (uid) => db().collection('providerFixedPrices').doc(uid);
 /** Server only, like the prices: first shown / opened and last dismissed time of the home page card. */
 const reminderRef = (uid) => db().collection('fixedPriceReminders').doc(uid);
-const millis = (value) => value?.toMillis?.() ?? null;
 function text(value) {
     return typeof value === 'string' ? value.trim() : '';
 }
@@ -51,7 +54,15 @@ function amounts(raw) {
 }
 async function getMyFixedPricesHandler(request) {
     const uid = requireUid(request);
-    const [user, snap] = await Promise.all([loadUser(uid), priceRef(uid).get()]);
+    const [user, snap, stats, orders] = await Promise.all([
+        loadUser(uid),
+        priceRef(uid).get(),
+        db().collection(fixed_price_stats_1.PRICE_STATS).doc(uid).get(),
+        db().collection(fixed_price_orders_1.FIXED_PRICE_ORDERS).where('providerId', '==', uid).get(),
+    ]);
+    const now = Date.now();
+    const seen = (0, fixed_price_stats_1.seenInWindow)(stats.data()?.days, now);
+    const orderCount = (0, fixed_price_stats_1.countOrders)(orders.docs.map((doc) => doc.data()), now).get(uid) ?? 0;
     const saved = snap.data() ?? {};
     const jobs = (0, fixed_price_core_1.fixedPriceJobsFor)(user);
     const city = (0, provider_match_helpers_1.servedProvince)(user) ?? (0, product_order_core_1.productCity)(saved.city);
@@ -65,6 +76,9 @@ async function getMyFixedPricesHandler(request) {
             .filter((service) => service.jobs.length > 0),
         prices: amounts(saved.prices),
         fees: Object.fromEntries(Object.entries(fees).map(([name, fee]) => [(0, tr_provinces_1.canonicalDistrict)(city, name) ?? name, fee])),
+        // The usta's own numbers only.
+        activity: { days: fixed_price_stats_1.STATS_DAYS, seen, orders: orderCount, review: seen >= fixed_price_core_1.SEEN_WITHOUT_ORDER && orderCount === 0 },
+        stale: (0, fixed_price_core_1.isStalePrice)((0, fixed_price_core_1.timeMs)(saved.confirmedAt), now),
         terms: {
             version: fixed_price_core_1.FIXED_PRICE_TERMS_VERSION,
             items: [...fixed_price_core_1.FIXED_PRICE_TERMS],
@@ -146,7 +160,11 @@ async function fixedPriceReminderHandler(request) {
     const [user, priceSnap] = await Promise.all([loadUser(uid), priceRef(uid).get()]);
     const saved = priceSnap.data() ?? {};
     const { jobCount, feeCount } = (0, fixed_price_core_1.fixedPriceProgress)(user, { prices: amounts(saved.prices), fees: amounts(saved.fees) });
-    const step = (0, fixed_price_core_1.fixedPriceJobsFor)(user).length === 0 ? null : (0, fixed_price_core_1.missingFixedPriceStep)(jobCount, feeCount);
+    const step = (0, fixed_price_core_1.fixedPriceJobsFor)(user).length === 0
+        ? null
+        : (0, fixed_price_core_1.missingFixedPriceStep)(jobCount, feeCount)
+            // Complete, but due to be looked at again. An app from before this step shows no card.
+            ?? ((0, fixed_price_core_1.isStalePrice)((0, fixed_price_core_1.timeMs)(saved.confirmedAt), Date.now(), fixed_price_core_1.PRICE_CONFIRM_ASK_MS) ? 'confirm' : null);
     if (!step)
         return { show: false };
     if (event) {
@@ -166,7 +184,7 @@ async function fixedPriceReminderHandler(request) {
         return { ok: true };
     }
     const reminder = (await reminderRef(uid).get()).data() ?? {};
-    const pauseLeft = (millis(reminder.dismissedAt) ?? 0) + fixed_price_core_1.FIXED_PRICE_REMINDER_PAUSE_MS - Date.now();
+    const pauseLeft = ((0, fixed_price_core_1.timeMs)(reminder.dismissedAt) ?? 0) + fixed_price_core_1.FIXED_PRICE_REMINDER_PAUSE_MS - Date.now();
     if (pauseLeft > 0)
         return { show: false, againInMs: pauseLeft };
     return { show: true, step, jobCount, feeCount };
@@ -223,6 +241,8 @@ async function getPublicProviderProfileHandler(request) {
     // Test accounts see test ustas only, and nobody else sees those.
     if (!saved || (!own && (user.isTestAccount === true) !== (viewer.isTestAccount === true)) || (0, fixed_price_core_1.fixedPriceJobsFor)(user).length === 0)
         throw notFound();
+    if (!own && (0, fixed_price_core_1.isStalePrice)((0, fixed_price_core_1.timeMs)(saved.confirmedAt), Date.now()))
+        throw notFound();
     return {
         ...(0, fixed_price_core_1.publicProviderProfile)(providerId, user, { city: (0, product_order_core_1.productCity)(saved.city), prices: amounts(saved.prices), fees: amounts(saved.fees) }, config),
         order: own ? null : await (0, fixed_price_orders_1.fixedPriceOrderOptions)({ viewer, user, saved }),
@@ -231,7 +251,9 @@ async function getPublicProviderProfileHandler(request) {
 /**
  * "Fiyat Araştırması": what the ustas of a district ask for one job. Without a
  * job it answers with the job list. `open: false` tells the app to keep its
- * older estimate form.
+ * older estimate form. `ordering` says whether this job can be ordered at the
+ * price in this district at all, `canOrder` which usta can take it now; those
+ * come first.
  */
 async function getFixedPriceComparisonHandler(request) {
     const viewer = request.auth?.uid ? await loadUser(request.auth.uid) : {};
@@ -249,7 +271,8 @@ async function getFixedPriceComparisonHandler(request) {
         throw new https_1.HttpsError('invalid-argument', 'İl ve ilçe seçin.');
     }
     const snap = await db().collection('providerFixedPrices').where('jobIds', 'array-contains', jobId).get();
-    const saved = snap.docs.filter((doc) => (doc.data().isTestData === true) === forTest && (0, tr_provinces_1.canonicalProvince)(doc.data().city) === city);
+    const saved = snap.docs.filter((doc) => (doc.data().isTestData === true) === forTest
+        && (0, tr_provinces_1.canonicalProvince)(doc.data().city) === city && !(0, fixed_price_core_1.isStalePrice)((0, fixed_price_core_1.timeMs)(doc.data().confirmedAt), Date.now()));
     const [config, ustas] = await Promise.all([
         (0, finance_config_1.readFinanceConfig)(),
         Promise.all(saved.map(async (doc) => ({
@@ -258,19 +281,52 @@ async function getFixedPriceComparisonHandler(request) {
             saved: { city, prices: amounts(doc.data().prices), fees: amounts(doc.data().fees) },
         }))),
     ]);
-    return { open: true, ...(0, fixed_price_core_1.compareFixedPrices)({ ustas, jobId, city, district, config, forTest }) };
+    const { offers, otherDistricts } = (0, fixed_price_core_1.compareFixedPrices)({ ustas, jobId, city, district, config, forTest });
+    if (!forTest)
+        await (0, fixed_price_stats_1.recordPriceSearch)({ jobId, city, district, providerIds: offers.map((offer) => offer.providerId) });
+    const settings = (await db().collection('system_settings').doc('fixedPrices').get()).data() ?? {};
+    const ordering = (0, fixed_price_order_core_1.isOrderable)(jobId) && (0, fixed_price_order_core_1.openOrderDistricts)(settings, forTest, city, [district]).length > 0;
+    const userById = new Map(ustas.map((usta) => [usta.providerId, usta.user]));
+    const answered = await Promise.all(offers.map(async (offer) => ({
+        ...offer,
+        canOrder: ordering && await (0, fixed_price_orders_1.ustaCanTakeOrder)({
+            viewer,
+            viewerId: request.auth?.uid ?? '',
+            providerId: offer.providerId,
+            user: userById.get(offer.providerId),
+            jobId,
+            city,
+            district,
+        }),
+    })));
+    return {
+        open: true,
+        ordering,
+        // Stable: inside each half the lowest total stays first.
+        offers: answered.sort((a, b) => Number(b.canOrder) - Number(a.canOrder)),
+        otherDistricts: (0, provider_travel_city_1.districtsNearFirst)(city, district, otherDistricts),
+    };
 }
-/** CRM: which approved ustas have entered prices and which have not. Read only. */
+/**
+ * CRM: which approved ustas have entered prices and which have not, whom to talk
+ * to today and why, and the searches that found no price. Read only.
+ */
 async function listProviderFixedPricesHandler(request) {
     requireUid(request);
     (0, staff_permissions_1.assertStaffPermission)(await (0, staff_permissions_1.loadStaffContext)(request), 'providers.read');
     const users = db().collection('users');
-    const [byType, byFlag, saved, cards] = await Promise.all([
+    const [byType, byFlag, saved, cards, stats, gaps, orders] = await Promise.all([
         users.where('userType', '==', 'provider').get(),
         users.where('isProvider', '==', true).get(),
         db().collection('providerFixedPrices').get(),
         db().collection('fixedPriceReminders').get(),
+        db().collection(fixed_price_stats_1.PRICE_STATS).get(),
+        db().collection(fixed_price_stats_1.PRICE_GAPS).orderBy('count', 'desc').limit(20).get(),
+        db().collection(fixed_price_orders_1.FIXED_PRICE_ORDERS).get(),
     ]);
+    const now = Date.now();
+    const statsById = new Map(stats.docs.map((doc) => [doc.id, doc.data()]));
+    const ordersById = (0, fixed_price_stats_1.countOrders)(orders.docs.map((doc) => doc.data()), now);
     const cardById = new Map(cards.docs.map((doc) => [doc.id, doc.data()]));
     const savedById = new Map(saved.docs.map((doc) => [doc.id, doc.data()]));
     const userById = new Map([...byType.docs, ...byFlag.docs].map((doc) => [doc.id, doc.data()]));
@@ -281,16 +337,43 @@ async function listProviderFixedPricesHandler(request) {
             city: doc.city,
             prices: amounts(doc.prices),
             fees: amounts(doc.fees),
-            confirmedAtMs: millis(doc.confirmedAt),
+            confirmedAtMs: (0, fixed_price_core_1.timeMs)(doc.confirmedAt),
         } : null, {
-            shownAtMs: millis(cardById.get(uid)?.shownAt),
-            openedAtMs: millis(cardById.get(uid)?.openedAt),
-            completedAtMs: millis(doc?.completedAt),
+            shownAtMs: (0, fixed_price_core_1.timeMs)(cardById.get(uid)?.shownAt),
+            openedAtMs: (0, fixed_price_core_1.timeMs)(cardById.get(uid)?.openedAt),
+            completedAtMs: (0, fixed_price_core_1.timeMs)(doc?.completedAt),
         });
-        if (entry)
-            ustas.push(entry);
+        if (!entry)
+            continue;
+        const seen = (0, fixed_price_stats_1.seenInWindow)(statsById.get(uid)?.days, now);
+        const orderCount = ordersById.get(uid) ?? 0;
+        const contactedAtMs = (0, fixed_price_core_1.timeMs)(statsById.get(uid)?.contactedAt);
+        const callReason = (0, fixed_price_core_1.fixedPriceCallReason)({
+            entry, seen, orders: orderCount, contactedAtMs, optedOut: user.outreachOptOut === true, nowMs: now,
+        });
+        ustas.push({ ...entry, seen, orders: orderCount, contactedAtMs, callReason });
     }
-    return { ustas: ustas.sort((a, b) => a.name.localeCompare(b.name, 'tr')) };
+    return {
+        ustas: ustas.sort((a, b) => a.name.localeCompare(b.name, 'tr')),
+        callReasons: [...fixed_price_core_1.CALL_REASONS],
+        gaps: gaps.docs.map((doc) => doc.data()).map((gap) => ({
+            title: (0, fixed_price_core_1.fixedPriceJob)(text(gap.jobId))?.title ?? text(gap.jobId),
+            city: gap.city,
+            district: gap.district,
+            count: gap.count,
+        })),
+    };
+}
+/** CRM "Görüşüldü": keeps the usta off the call list for a week. Sends nothing. */
+async function markFixedPriceContactHandler(request) {
+    const uid = requireUid(request);
+    (0, staff_permissions_1.assertStaffPermission)(await (0, staff_permissions_1.loadStaffContext)(request), 'providers.read');
+    const providerId = text(request.data?.providerId);
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(providerId) || (0, fixed_price_core_1.fixedPriceJobsFor)(await loadUser(providerId)).length === 0) {
+        throw new https_1.HttpsError('invalid-argument', 'Usta bilgisi gerekli.');
+    }
+    await db().collection(fixed_price_stats_1.PRICE_STATS).doc(providerId).set({ contactedAt: (0, admin_sdk_1.adminFieldValue)().serverTimestamp(), contactedBy: uid }, { merge: true });
+    return { ok: true };
 }
 exports.getMyFixedPrices = (0, https_1.onCall)({ enforceAppCheck: true }, getMyFixedPricesHandler);
 exports.setMyFixedPrices = (0, https_1.onCall)({ enforceAppCheck: true }, setMyFixedPricesHandler);
@@ -298,4 +381,5 @@ exports.fixedPriceReminder = (0, https_1.onCall)({ enforceAppCheck: true }, fixe
 exports.suggestFixedPriceJob = (0, https_1.onCall)({ enforceAppCheck: true }, suggestFixedPriceJobHandler);
 exports.getPublicProviderProfile = (0, https_1.onCall)({ enforceAppCheck: true }, getPublicProviderProfileHandler);
 exports.getFixedPriceComparison = (0, https_1.onCall)({ enforceAppCheck: true }, getFixedPriceComparisonHandler);
+exports.markFixedPriceContact = (0, https_1.onCall)({ enforceAppCheck: true }, markFixedPriceContactHandler);
 exports.listProviderFixedPrices = (0, https_1.onCall)({ enforceAppCheck: true }, listProviderFixedPricesHandler);

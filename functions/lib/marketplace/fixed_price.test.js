@@ -5,7 +5,30 @@ const node_test_1 = require("node:test");
 const fixed_price_core_1 = require("./fixed_price_core");
 const fixed_price_jobs_1 = require("./fixed_price_jobs");
 const store = new Map();
-const ref = (path) => ({ path, get: async () => ({ exists: store.has(path), data: () => store.get(path) }) });
+class Increment {
+    constructor(by) {
+        this.by = by;
+    }
+}
+/** set({ merge: true }) with counters, as Firestore does. */
+const merged = (before, data) => {
+    const out = { ...before };
+    for (const [key, value] of Object.entries(data)) {
+        if (value instanceof Increment)
+            out[key] = Number(out[key] ?? 0) + value.by;
+        else if (value && Object.getPrototypeOf(value) === Object.prototype && !('toMillis' in value)) {
+            out[key] = merged((out[key] ?? {}), value);
+        }
+        else
+            out[key] = value;
+    }
+    return out;
+};
+const ref = (path) => ({
+    path,
+    get: async () => ({ exists: store.has(path), data: () => store.get(path) }),
+    set: async (data) => void store.set(path, merged(store.get(path) ?? {}, data)),
+});
 const docsOf = (name) => [...store.entries()]
     .filter(([path]) => path.startsWith(`${name}/`))
     .map(([path, data]) => ({ id: path.slice(name.length + 1), data: () => data }));
@@ -13,6 +36,13 @@ const fakeDb = {
     collection: (name) => ({
         doc: (id) => ref(`${name}/${id}`),
         get: async () => ({ docs: docsOf(name) }),
+        orderBy: (field) => ({
+            limit: (count) => ({
+                get: async () => ({
+                    docs: docsOf(name).sort((a, b) => Number(b.data()[field]) - Number(a.data()[field])).slice(0, count),
+                }),
+            }),
+        }),
         where: (field, op, value) => ({
             get: async () => ({
                 docs: docsOf(name).filter(({ data }) => {
@@ -33,7 +63,7 @@ const at = (ms) => ({ toMillis: () => ms });
 /* eslint-disable @typescript-eslint/no-var-requires */
 const adminSdk = require('../test_accounts/admin_sdk');
 adminSdk.adminFirestore = () => fakeDb;
-adminSdk.adminFieldValue = () => ({ serverTimestamp: () => at(Date.now()) });
+adminSdk.adminFieldValue = () => ({ serverTimestamp: () => at(Date.now()), increment: (by) => new Increment(by) });
 require('../pricing/finance_config').readFinanceConfig = async () => undefined;
 require('../security/abuse_rate_limit').assertUserRateLimit = async () => undefined;
 require('../notifications/staff_alert').notifyStaffOfEvent = async (_t, body) => void alerts.push(body);
@@ -44,7 +74,7 @@ staff.assertStaffPermission = (_ctx, scope) => {
     if (!staffMay || scope !== 'providers.read')
         throw new Error('yetki yok');
 };
-const { fixedPriceReminderHandler, getFixedPriceComparisonHandler, getMyFixedPricesHandler, getPublicProviderProfileHandler, listProviderFixedPricesHandler, setMyFixedPricesHandler, suggestFixedPriceJobHandler, } = require('./fixed_price_catalog');
+const { fixedPriceReminderHandler, getFixedPriceComparisonHandler, getMyFixedPricesHandler, getPublicProviderProfileHandler, listProviderFixedPricesHandler, markFixedPriceContactHandler, setMyFixedPricesHandler, suggestFixedPriceJobHandler, } = require('./fixed_price_catalog');
 /* eslint-enable @typescript-eslint/no-var-requires */
 const plumber = {
     userType: 'provider',
@@ -226,12 +256,79 @@ const save = (extra = {}, uid = 'usta1') => setMyFixedPricesHandler(call(uid, {
         node_assert_1.strict.equal(found.offers[1].total, 767);
         node_assert_1.strict.deepEqual(found.otherDistricts, []);
         // Only the customer total leaves the server, never what the usta is paid or their contact details.
-        node_assert_1.strict.deepEqual(Object.keys(found.offers[0]).sort(), ['name', 'photoUrl', 'providerId', 'total']);
+        node_assert_1.strict.deepEqual(Object.keys(found.offers[0]).sort(), ['canOrder', 'name', 'photoUrl', 'providerId', 'total']);
         const none = (await compare({ ...search, district: 'Çeşme' }));
         node_assert_1.strict.deepEqual(none.offers, []);
         node_assert_1.strict.ok(none.otherDistricts.includes('Konak') && none.otherDistricts.includes('Bornova'));
         await node_assert_1.strict.rejects(compare({ ...search, jobId: 'yok' }), /iş seçin/);
         await node_assert_1.strict.rejects(compare({ ...search, district: 'Kadıköy' }), /ilçe seçin/);
+    });
+    (0, node_test_1.it)('points to the nearest districts first', async () => {
+        store.set('system_settings/fixedPrices', { customerOpen: true });
+        await save({ fees: { Aliağa: 0, Bornova: 0, Çeşme: 0, Konak: 0 } });
+        const near = async (city, district) => (await getFixedPriceComparisonHandler(call(null, { jobId: 'klozet_kapagi', city, district }))).otherDistricts;
+        node_assert_1.strict.deepEqual(await near('İzmir', 'Karşıyaka'), ['Konak', 'Bornova', 'Aliağa', 'Çeşme']);
+        // No borders for this province: alphabetical.
+        store.set('users/usta1', { ...plumber, city: 'Artvin' });
+        await save({ city: 'Artvin', fees: { Yusufeli: 0, Hopa: 0 } });
+        node_assert_1.strict.deepEqual(await near('Artvin', 'Merkez'), ['Hopa', 'Yusufeli']);
+    });
+    (0, node_test_1.it)('counts how often a price was shown, tells the usta, and gives the team a call list', async () => {
+        store.set('system_settings/fixedPrices', { customerOpen: true });
+        await save();
+        const look = (district, uid = null) => getFixedPriceComparisonHandler(call(uid, { jobId: 'klozet_kapagi', city: 'İzmir', district }));
+        for (let i = 0; i < 20; i++)
+            await look('Bornova');
+        store.set('users/testci', { isTestAccount: true });
+        await look('Çeşme', 'testci');
+        await look('Çeşme');
+        const old = new Date(Date.now() - 31 * 24 * 3600000).toISOString().slice(0, 10);
+        const stats = () => store.get('providerFixedPriceStats/usta1');
+        store.set('providerFixedPriceStats/usta1', { days: { ...stats().days, [old]: 99 } });
+        const activity = async () => (await getMyFixedPricesHandler(call('usta1'))).activity;
+        node_assert_1.strict.deepEqual(await activity(), { days: 30, seen: 20, orders: 0, review: true });
+        store.set('users/bos', { ...plumber, firstName: 'Can' });
+        store.set('users/istemiyor', { ...plumber, firstName: 'Ece', outreachOptOut: true });
+        store.set('users/eski', { ...plumber, firstName: 'Ziya' });
+        await save({}, 'eski');
+        store.set('providerFixedPrices/eski', { ...store.get('providerFixedPrices/eski'), confirmedAt: at(Date.now() - 61 * 24 * 3600000) });
+        const list = async () => {
+            const { ustas, gaps } = await listProviderFixedPricesHandler(call('ekip'));
+            return { reasons: Object.fromEntries(ustas.map((u) => [u.providerId, u.callReason])), gaps };
+        };
+        node_assert_1.strict.deepEqual(await list(), {
+            reasons: { usta1: 'seen_no_order', bos: 'none', istemiyor: null, eski: 'stale' },
+            gaps: [{ title: 'Klozet kapağı değişimi', city: 'İzmir', district: 'Çeşme', count: 1 }],
+        });
+        await markFixedPriceContactHandler(call('ekip', { providerId: 'usta1' }));
+        node_assert_1.strict.equal((await list()).reasons.usta1, null);
+        node_assert_1.strict.equal(Object.keys(stats().days).length, 2, 'the counts stay');
+        store.set('providerFixedPriceStats/usta1', { ...stats(), contactedAt: at(Date.now() - 8 * 24 * 3600000) });
+        node_assert_1.strict.equal((await list()).reasons.usta1, 'seen_no_order');
+        store.set('fixedPriceOrders/a', { providerId: 'usta1', createdAt: at(Date.now()) });
+        node_assert_1.strict.equal((await list()).reasons.usta1, null);
+        node_assert_1.strict.deepEqual(await activity(), { days: 30, seen: 20, orders: 1, review: false });
+        await node_assert_1.strict.rejects(markFixedPriceContactHandler(call('ekip', { providerId: 'musteri' })), /Usta bilgisi/);
+        staffMay = false;
+        await node_assert_1.strict.rejects(markFixedPriceContactHandler(call('usta1', { providerId: 'usta1' })), /yetki yok/);
+        staffMay = true;
+    });
+    (0, node_test_1.it)('asks to confirm an old list before customers stop seeing it', async () => {
+        await save();
+        const aged = (days) => store.set('providerFixedPrices/usta1', {
+            ...store.get('providerFixedPrices/usta1'), confirmedAt: at(Date.now() - days * 24 * 3600000),
+        });
+        const card = () => fixedPriceReminderHandler(call('usta1'));
+        aged(49);
+        node_assert_1.strict.deepEqual(await card(), { show: false });
+        aged(51);
+        node_assert_1.strict.equal((await card()).step, 'confirm');
+        aged(61);
+        store.set('system_settings/fixedPrices', { customerOpen: true });
+        const found = await getFixedPriceComparisonHandler(call(null, { jobId: 'klozet_kapagi', city: 'İzmir', district: 'Bornova' }));
+        node_assert_1.strict.deepEqual(found.offers, []);
+        await save();
+        node_assert_1.strict.deepEqual(await card(), { show: false });
     });
     (0, node_test_1.it)('asks for the missing step, and is quiet for 24 hours after it is closed', async () => {
         const card = (event, uid = 'usta1') => fixedPriceReminderHandler(call(uid, { event }));

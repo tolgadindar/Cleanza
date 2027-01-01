@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/errors/safe_user_error.dart';
 import '../../core/theme/app_theme.dart';
 import '../../screens/pro_profile_screen.dart';
+import '../../widgets/common/use_my_location_button.dart';
 import '../auth/controller/auth_provider.dart';
 import '../products/product_install_areas.dart';
 import '../products/product_marketplace_models.dart' show formatTry;
@@ -62,13 +64,25 @@ class _PriceComparisonViewState extends ConsumerState<PriceComparisonView> {
     final areas = await ProductInstallAreas.load();
     if (!mounted) return;
     final user = ref.read(currentUserModelProvider).valueOrNull;
-    final city = widget.initialCity ?? user?.city;
-    final district = widget.initialDistrict ?? user?.district;
+    var city = widget.initialCity ?? user?.city;
+    var district = widget.initialDistrict ?? user?.district;
+    if (!areas.containsKey(city)) {
+      // A guest's place, picked on the home page (HomeScreen).
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      city = prefs.getString('guest_customer_city');
+      district = prefs.getString('guest_customer_district');
+    }
     _choose(() {
       _areas = areas;
-      _city = areas.containsKey(city) ? city : 'İzmir';
-      _district = areas[_city]!.contains(district) ? district : null;
+      _setPlace(city, district);
     });
+  }
+
+  /// A place the official list does not know stays empty: the customer picks it.
+  void _setPlace(String? city, String? district) {
+    _city = _areas.containsKey(city) ? city : null;
+    _district = (_areas[_city] ?? const []).contains(district) ? district : null;
   }
 
   /// Changes the search and, once it is complete, looks the prices up.
@@ -87,7 +101,7 @@ class _PriceComparisonViewState extends ConsumerState<PriceComparisonView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        mutedText('İşi ve ilçeyi seçin, ustaların bu iş için yazdığı fiyatları görün.'),
+        mutedText('İşi ve ilçenizi seçin, oraya giden ustaların fiyatlarını hemen görün.'),
         const SizedBox(height: 16),
         _picker<FixedPriceServiceGroup>(
           'Hizmet',
@@ -119,6 +133,10 @@ class _PriceComparisonViewState extends ConsumerState<PriceComparisonView> {
           {for (final d in [...?_areas[_city]]..sort(ProductInstallAreas.compareTurkish)) d: d},
           (d) => _choose(() => _district = d),
         ),
+        if (_areas.isNotEmpty && _district == null) ...[
+          UseMyLocationButton(onAccepted: (city, district) => _choose(() => _setPlace(city, district))),
+          const SizedBox(height: 12),
+        ],
         if (_result != null)
           FutureBuilder<FixedPriceComparison>(
             future: _result,
@@ -135,7 +153,7 @@ class _PriceComparisonViewState extends ConsumerState<PriceComparisonView> {
                   ],
                 );
               }
-              return found.offers.isEmpty ? _noPrice(found.otherDistricts) : _prices(found.offers);
+              return found.offers.isEmpty ? _noPrice(found.otherDistricts) : _prices(found);
             },
           ),
         const SizedBox(height: 8),
@@ -193,10 +211,12 @@ class _PriceComparisonViewState extends ConsumerState<PriceComparisonView> {
         ],
       );
 
-  Widget _prices(List<FixedPriceOffer> offers) {
+  Widget _prices(FixedPriceComparison found) {
     final job = _job!;
-    final min = offers.first.total;
-    final max = offers.last.total;
+    final offers = found.offers;
+    final totals = [for (final offer in offers) offer.total]..sort();
+    final min = totals.first;
+    final max = totals.last;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -224,7 +244,8 @@ class _PriceComparisonViewState extends ConsumerState<PriceComparisonView> {
         ),
         const SizedBox(height: 16),
         titleText('Ustalar'),
-        for (final offer in offers) ...[const SizedBox(height: 8), _offer(offer)],
+        if (offers.any((o) => o.canOrder)) mutedText('Ustayı seçin, bu fiyata sipariş verin.'),
+        for (final offer in offers) ...[const SizedBox(height: 8), _offer(offer, ordering: found.ordering)],
         const SizedBox(height: 16),
         _requestButton(),
         TextButton(
@@ -241,7 +262,7 @@ class _PriceComparisonViewState extends ConsumerState<PriceComparisonView> {
     if (mounted) setState(() => _saving = false);
   }
 
-  Widget _offer(FixedPriceOffer offer) => Material(
+  Widget _offer(FixedPriceOffer offer, {required bool ordering}) => Material(
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
@@ -271,6 +292,7 @@ class _PriceComparisonViewState extends ConsumerState<PriceComparisonView> {
                     children: [
                       Text(offer.name, style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700)),
                       ProviderReviewSummary(providerId: offer.providerId),
+                      if (ordering && !offer.canOrder) mutedText('Şu an sipariş alamıyor'),
                     ],
                   ),
                 ),

@@ -16,6 +16,7 @@ import { canonicalProvince } from '../admin/tr_provinces';
 import { normalizePhoneE164 } from '../identity/phone_verification_core';
 import { isApprovedFinanceProfile, isCompleteFinanceProfile } from '../payments/provider_finance_private';
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
+import { PRICE_STATS } from './fixed_price_stats';
 import { displayNameOf, millisOf } from './provider_lead_follow_up';
 import {
   isProviderApproved,
@@ -237,7 +238,7 @@ export async function listUstaFollowUpsHandler(request: CallableRequest<Json>) {
     allDocs(db().collection('users').where('userType', '==', 'provider')),
     db().collection('providerFinancePrivate').get(),
     db().collection('ustaFollowUps').get(),
-    db().collection('providerFixedPriceStats').get(),
+    db().collection(PRICE_STATS).get(),
     db().collection('staff').get(),
   ]);
   const byId = (snap: FirebaseFirestore.QuerySnapshot) => new Map(snap.docs.map((d) => [d.id, d.data() as Json]));
@@ -282,6 +283,10 @@ export async function recordUstaFollowUpHandler(request: CallableRequest<Json>) 
       },
       { merge: true },
     );
+    // Approved ustas may be on the price list too: it pauses after a contact.
+    if (need.step === 'finance') {
+      tx.set(db().collection(PRICE_STATS).doc(providerId), { contactedAt: now, contactedBy: staff.uid }, { merge: true });
+    }
     // The onboarding cron reads `staffContactAt`, so Elif does not ring the same day.
     tx.update(userRef, {
       staffContactAt: now,
