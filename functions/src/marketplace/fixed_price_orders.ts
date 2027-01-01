@@ -238,7 +238,7 @@ export async function prepareFixedPriceOrder(params: {
   const providerId = text(raw.providerId);
   const quote = await quoteOrder({ ...params, providerId, items: raw.items });
   const { items, prices, fee, amount, total } = quote;
-  if (params.categoryOverrides?.[orderService(items).serviceId] === false) {
+  if (items.some(({ job }) => params.categoryOverrides?.[job.serviceId] === false)) {
     throw new HttpsError('failed-precondition', 'Bu hizmet bu ilçede şu an kapalı.');
   }
   const answers = checkOrderAnswers(items, raw.answers);
