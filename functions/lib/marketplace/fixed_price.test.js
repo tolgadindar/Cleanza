@@ -158,6 +158,22 @@ const save = (extra = {}, uid = 'usta1') => setMyFixedPricesHandler(call(uid, {
             node_assert_1.strict.throws(() => (0, fixed_price_core_1.normalizeServiceFees)({ Buca: bad }, 'İzmir'));
         node_assert_1.strict.throws(() => (0, fixed_price_core_1.normalizeServiceFees)({ Kadıköy: 100 }, 'İzmir'), /Bilinmeyen ilçe/);
     });
+    (0, node_test_1.it)('opens a district for a category only with a price there', () => {
+        const now = Date.now();
+        const saved = { city: 'İzmir', prices: { klozet_kapagi: 400 }, fees: { Bornova: 250 }, confirmedAtMs: now };
+        node_assert_1.strict.deepEqual((0, fixed_price_core_1.pricedCoverage)(plumber, saved, now), { city: 'İzmir', districts: ['Bornova'], serviceIds: ['su_tesisati'] });
+        for (const [user, change] of [
+            [plumber, { prices: {} }],
+            [plumber, { fees: {} }],
+            [plumber, { city: '' }],
+            [plumber, { confirmedAtMs: now - 61 * 24 * 3600000 }],
+            // A price for a service the usta left.
+            [{ ...plumber, serviceCategories: ['elektrik'] }, {}],
+            [{ ...plumber, isActive: false }, {}],
+            [{ ...plumber, providerStatus: 'pending_review' }, {}],
+        ])
+            node_assert_1.strict.equal((0, fixed_price_core_1.pricedCoverage)(user, { ...saved, ...change }, now), null, JSON.stringify(change));
+    });
     (0, node_test_1.it)('asks about an unusual price once, never about an unchanged one', () => {
         node_assert_1.strict.deepEqual((0, fixed_price_core_1.pricesToConfirm)({ sifon: 40 }, {}, []), ['sifon']);
         node_assert_1.strict.deepEqual((0, fixed_price_core_1.pricesToConfirm)({ sifon: 40 }, {}, ['sifon']), []);
@@ -262,6 +278,43 @@ const save = (extra = {}, uid = 'usta1') => setMyFixedPricesHandler(call(uid, {
         node_assert_1.strict.ok(none.otherDistricts.includes('Konak') && none.otherDistricts.includes('Bornova'));
         await node_assert_1.strict.rejects(compare({ ...search, jobId: 'yok' }), /iş seçin/);
         await node_assert_1.strict.rejects(compare({ ...search, district: 'Kadıköy' }), /ilçe seçin/);
+    });
+    (0, node_test_1.it)('lists every usta with a price in the district before a job is chosen', async () => {
+        const look = async (district, uid = null) => (await getFixedPriceComparisonHandler(call(uid, { city: 'İzmir', district })));
+        await save();
+        node_assert_1.strict.deepEqual(await look('Bornova'), { open: false });
+        store.set('system_settings/fixedPrices', { customerOpen: true });
+        const other = (id, user, doc = {}) => {
+            store.set(`users/${id}`, { ...plumber, ...user });
+            store.set(`providerFixedPrices/${id}`, { city: 'İzmir', prices: { sifon: 500, batarya: 600 }, fees: { Bornova: 0 }, ...doc });
+        };
+        other('iki', { firstName: 'Ali' });
+        // None of these may show: no price, no district, paused, suspended, old prices, test.
+        store.set('users/fiyatsiz', plumber);
+        other('ilcesiz', {}, { fees: {} });
+        other('fiyatiYok', {}, { prices: {} });
+        other('pasif', { isActive: false });
+        other('askida', { status: 'suspended' });
+        other('eski', {}, { confirmedAt: at(Date.now() - 61 * 24 * 3600000) });
+        other('test', { isTestAccount: true }, { isTestData: true });
+        const found = await look('Bornova');
+        node_assert_1.strict.deepEqual(found.ustas.map((u) => u.providerId), ['iki', 'usta1']);
+        node_assert_1.strict.deepEqual(found.ustas[1], {
+            providerId: 'usta1', name: 'Mehmet K.', photoUrl: 'https://ornek.test/1.jpg',
+            services: ['Su Tesisatı'], jobs: [{ title: 'Klozet kapağı değişimi', total: 767 }],
+        });
+        for (const secret of ['0555', 'gizli', 'Gizli', 'Kaya'])
+            node_assert_1.strict.ok(!JSON.stringify(found).includes(secret), secret);
+        const none = await look('Çeşme');
+        node_assert_1.strict.deepEqual([none.ustas, none.otherDistricts], [[], ['Buca', 'Bornova']]);
+        node_assert_1.strict.deepEqual(await look('Bornova', 'usta1'), { open: false }, 'no usta sees the others');
+        await node_assert_1.strict.rejects(look('Kadıköy'), /ilçe seçin/);
+        // The same ustas stay out of the one-job comparison and have no price page.
+        const offers = (await getFixedPriceComparisonHandler(call(null, { jobId: 'klozet_kapagi', city: 'İzmir', district: 'Bornova' }))).offers;
+        node_assert_1.strict.equal(offers.length, 1);
+        store.set('users/usta1', { ...plumber, isActive: false });
+        await node_assert_1.strict.rejects(getPublicProviderProfileHandler(call(null, { providerId: 'usta1' })), /bulunamadı/);
+        node_assert_1.strict.equal((await getPublicProviderProfileHandler(call('usta1', { providerId: 'usta1' }))).customerOpen, true);
     });
     (0, node_test_1.it)('points to the nearest districts first', async () => {
         store.set('system_settings/fixedPrices', { customerOpen: true });

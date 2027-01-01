@@ -13,6 +13,7 @@ import '../models/address_model.dart';
 import '../screens/address_screen.dart';
 // Detay sayfası importu
 import 'customer/best_providers_screen.dart';
+import '../features/fixed_prices/home_price_list.dart';
 import 'customer/customer_price_research_screen.dart';
 import '../features/job_create/job_intake_wizard_screen.dart';
 import '../features/job_create/widgets/cleanza_halletsin_card.dart';
@@ -583,6 +584,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   // --- ANA SAYFA İÇERİĞİ ---
   Widget _buildHomeContent(WidgetRef ref) {
     final isSearching = _searchKeyword.trim().length >= 2;
+    // Prices come first once customers may see them (owner, 1 Jan 2027).
+    final pricesOpen = ref.watch(openPriceListProvider).valueOrNull != null;
+    // _customerPlace reads the saved place: draw again when it arrives.
+    ref.watch(
+      currentUserModelProvider.select(
+        (user) => (user.valueOrNull?.city, user.valueOrNull?.district),
+      ),
+    );
     final usesBottomBar =
         ShellBreakpoints.modeForWidth(MediaQuery.sizeOf(context).width) ==
         ShellNavMode.bottomBar;
@@ -680,7 +689,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 720),
                           child: Text(
-                            'Hizmeti seçin, ihtiyacınızı anlatın; uygun ustaları ve teklifleri karşılaştırıp işi Cleanza üzerinden takip edin.',
+                            pricesOpen
+                                ? 'İlçenizdeki ustaların hazır fiyatlarını karşılaştırın. İsterseniz talep açıp teklif de bekleyebilirsiniz.'
+                                : 'Hizmeti seçin, ihtiyacınızı anlatın; uygun ustaları ve teklifleri karşılaştırıp işi Cleanza üzerinden takip edin.',
                             style: TextStyle(
                               fontSize: heroBodySize,
                               color: AppTheme.textCream.withValues(alpha: 0.78),
@@ -692,7 +703,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         SizedBox(height: heroSearchGap),
                         _buildSearchBar(),
                         const SizedBox(height: 14),
-                        _buildPrimaryCta(),
+                        if (pricesOpen) _buildPriceCta(),
+                        if (!pricesOpen) _buildPrimaryCta(),
                         const SizedBox(height: 14),
                         _buildHeroTrustStrip(),
                       ],
@@ -704,6 +716,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             SizedBox(height: usesBottomBar ? 18 : 16),
 
             if (!isSearching) ...[
+              HomePriceList(place: _customerPlace, onSeeAll: _openPrices),
               // Tanıtım videosu başlığın hemen altında durur (sahibin isteği,
               // 14 Ara 2026): müşteri ödemenin nasıl korunduğunu ilk bakışta
               // izleyebilsin. Ana aksiyon (başlıktaki düğme) yerinde kalır.
@@ -787,14 +800,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               _buildEmergencyCard(),
               SizedBox(height: 24.h),
               _buildPendingReviewCard(ref),
-              CustomerHomeSections.priceResearchEntry(
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const CustomerPriceResearchScreen(),
+              if (!pricesOpen)
+                CustomerHomeSections.priceResearchEntry(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const CustomerPriceResearchScreen(),
+                    ),
                   ),
                 ),
-              ),
               CustomerHomeSections.installedProductsEntry(
                 onTap: () => Navigator.of(context).pushNamed('/products'),
               ),
@@ -1254,29 +1268,79 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   // Hero'daki birincil aksiyon, kanonik iş oluşturma akışını değiştirmeden
   // müşteriyi kategori seçimine taşır.
-  Widget _buildPrimaryCta() {
+  CustomerPlace? get _customerPlace {
+    final user = ref.read(currentUserModelProvider).valueOrNull;
+    return customerPlace(user?.city, user?.district) ?? customerPlace(_guestCity, _guestDistrict);
+  }
+
+  void _openPrices({String? category}) {
+    final place = _customerPlace;
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => CustomerPriceResearchScreen(
+          category: category,
+          city: place?.city,
+          district: place?.district,
+        ),
+      ),
+    );
+  }
+
+  /// Fiyatlar müşteriye açıkken ana aksiyon: önce fiyat, teklif ikinci sırada.
+  Widget _buildPriceCta() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _buildCta(
+        icon: Icons.sell_rounded,
+        title: 'Usta fiyatlarını gör',
+        text: 'Teklif beklemeyin; ilçenizdeki ustaların fiyatları hazır.',
+        onTap: _openPrices,
+      ),
+      TextButton(
+        onPressed: _scrollToCategories,
+        child: const Text('Teklif beklemek istiyorum'),
+      ),
+    ],
+  );
+
+  void _scrollToCategories() {
+    final targetContext = _categoryGridKey.currentContext;
+    if (targetContext != null) {
+      Scrollable.ensureVisible(
+        targetContext,
+        duration: const Duration(milliseconds: 420),
+        curve: Curves.easeInOut,
+        alignment: 0.05,
+      );
+    }
+  }
+
+  Widget _buildPrimaryCta() => _buildCta(
+    icon: Icons.flash_on_rounded,
+    title: 'Hizmet seç ve teklif al',
+    text: 'Talebinizi ücretsiz oluşturun; seçenekleri değerlendirin.',
+    onTap: _scrollToCategories,
+  );
+
+  Widget _buildCta({
+    required IconData icon,
+    required String title,
+    required String text,
+    required VoidCallback onTap,
+  }) {
     return Material(
       color: AppTheme.accentMustard,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: () {
-          final targetContext = _categoryGridKey.currentContext;
-          if (targetContext != null) {
-            Scrollable.ensureVisible(
-              targetContext,
-              duration: const Duration(milliseconds: 420),
-              curve: Curves.easeInOut,
-              alignment: 0.05,
-            );
-          }
-        },
+        onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           child: Row(
             children: [
               Icon(
-                Icons.flash_on_rounded,
+                icon,
                 color: AppTheme.backgroundOlive,
                 size: 22,
               ),
@@ -1286,7 +1350,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Hizmet seç ve teklif al',
+                      title,
                       style: TextStyle(
                         color: AppTheme.backgroundOlive,
                         fontWeight: FontWeight.w800,
@@ -1295,7 +1359,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Talebinizi ücretsiz oluşturun; seçenekleri değerlendirin.',
+                      text,
                       style: TextStyle(
                         color: AppTheme.backgroundOlive.withValues(alpha: 0.8),
                         fontSize: 13,
@@ -1918,6 +1982,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       final intakeConfig = JobIntakeRegistry.resolve(
         categoryId.isNotEmpty ? categoryId : categoryName,
       );
+
+      // A district with a price for this category shows the prices first; the
+      // request form is one tap further.
+      final priced = await pricedServiceFor(
+        ref,
+        categoryName: categoryName,
+        place: _customerPlace,
+      );
+      if (!mounted) return;
+      if (priced != null) {
+        _openPrices(category: priced);
+        return;
+      }
 
       final user = ref.read(currentUserModelProvider).value;
       final city = (user?.city ?? _guestCity)?.trim();

@@ -32,6 +32,8 @@ import {
   normalizeFixedPrices,
   normalizeServiceFees,
   PRICE_CONFIRM_ASK_MS,
+  pricedCoverage,
+  pricedUstasOf,
   pricesToConfirm,
   publicProviderProfile,
   SEEN_WITHOUT_ORDER,
@@ -240,10 +242,19 @@ export async function suggestFixedPriceJobHandler(request: CallableRequest<Json>
   return { ok: true };
 }
 
+const coverageOf = (user: Json, saved: Json) => pricedCoverage(
+  user,
+  { city: saved.city, prices: amounts(saved.prices), fees: amounts(saved.fees), confirmedAtMs: millis(saved.confirmedAt) },
+  Date.now(),
+);
+
+async function openToCustomers(): Promise<boolean> {
+  return (await db().collection('system_settings').doc('fixedPrices').get()).data()?.customerOpen === true;
+}
+
 /** Prices are open to customers, or this is a test account trying them before that. */
 async function customersMayLook(viewer: Json): Promise<boolean> {
-  if (viewer.isTestAccount === true) return true;
-  return (await db().collection('system_settings').doc('fixedPrices').get()).data()?.customerOpen === true;
+  return viewer.isTestAccount === true || openToCustomers();
 }
 
 /**
@@ -265,7 +276,7 @@ export async function getPublicProviderProfileHandler(request: CallableRequest<J
   const saved = snap.data();
   // Test accounts see test ustas only, and nobody else sees those.
   if (!saved || (!own && (user.isTestAccount === true) !== (viewer.isTestAccount === true)) || fixedPriceJobsFor(user).length === 0) throw notFound();
-  if (!own && isStalePrice(millis(saved.confirmedAt), Date.now())) throw notFound();
+  if (!own && !coverageOf(user, saved)) throw notFound();
   return {
     ...publicProviderProfile(
       providerId,
@@ -273,13 +284,16 @@ export async function getPublicProviderProfileHandler(request: CallableRequest<J
       { city: productCity(saved.city), prices: amounts(saved.prices), fees: amounts(saved.fees) },
       config,
     ),
+    // Tells the usta whether customers see this page yet.
+    customerOpen: own ? await openToCustomers() : true,
     order: own ? null : await fixedPriceOrderOptions({ viewer, user, saved }),
   };
 }
 
 /**
- * "Fiyat Araştırması": what the ustas of a district ask for one job. Without a
- * job it answers with the job list. `open: false` tells the app to keep its
+ * "Fiyat Araştırması": what the ustas of a district ask for one job. With a
+ * place alone it answers with every usta who has a price there, with neither it
+ * answers with the job list. `open: false` tells the app to keep its
  * older estimate form. `ordering` says whether this job can be ordered at the
  * price in this district at all, `canOrder` which usta can take it now; those
  * come first.
@@ -289,24 +303,31 @@ export async function getFixedPriceComparisonHandler(request: CallableRequest<Js
   const forTest = viewer.isTestAccount === true;
   if (isOtherUsta(viewer) || !(await customersMayLook(viewer))) return { open: false as const };
   const jobId = text(request.data?.jobId);
-  if (!jobId) return { open: true as const, services: fixedPriceCatalog() };
+  if (!jobId && !text(request.data?.district)) return { open: true as const, services: fixedPriceCatalog() };
   const city = canonicalProvince(request.data?.city);
   const district = text(request.data?.district);
-  if (!fixedPriceJob(jobId)) throw new HttpsError('invalid-argument', 'Listeden bir iş seçin.');
+  if (jobId && !fixedPriceJob(jobId)) throw new HttpsError('invalid-argument', 'Listeden bir iş seçin.');
   if (!city || !productDistricts(city).includes(district)) {
     throw new HttpsError('invalid-argument', 'İl ve ilçe seçin.');
   }
-  const snap = await db().collection('providerFixedPrices').where('jobIds', 'array-contains', jobId).get();
+  const lists = db().collection('providerFixedPrices');
+  const snap = await (jobId ? lists.where('jobIds', 'array-contains', jobId) : lists.where('city', '==', city)).get();
   const saved = snap.docs.filter((doc) => (doc.data().isTestData === true) === forTest
-    && canonicalProvince(doc.data().city) === city && !isStalePrice(millis(doc.data().confirmedAt), Date.now()));
-  const [config, ustas] = await Promise.all([
+    && canonicalProvince(doc.data().city) === city);
+  const [config, all] = await Promise.all([
     readFinanceConfig(),
     Promise.all(saved.map(async (doc) => ({
       providerId: doc.id,
       user: await loadUser(doc.id),
+      doc: doc.data(),
       saved: { city, prices: amounts(doc.data().prices), fees: amounts(doc.data().fees) },
     }))),
   ]);
+  const ustas = all.filter((usta) => coverageOf(usta.user, usta.doc) !== null);
+  if (!jobId) {
+    const found = pricedUstasOf({ ustas, city, district, config, forTest });
+    return { open: true as const, ustas: found.ustas, otherDistricts: districtsNearFirst(city, district, found.otherDistricts) };
+  }
   const { offers, otherDistricts } = compareFixedPrices({ ustas, jobId, city, district, config, forTest });
   if (!forTest) await recordPriceSearch({ jobId, city, district, providerIds: offers.map((offer) => offer.providerId) });
 

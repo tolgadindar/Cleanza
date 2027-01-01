@@ -152,12 +152,12 @@ const HOUR = 60 * 60 * 1000;
     });
     store.set('users/musteri', { userType: 'customer', firstName: 'Ayşe', lastName: 'Yılmaz', phoneNumber: '+905551112233' });
 });
-(0, node_test_1.describe)('the ten orderable jobs', () => {
+(0, node_test_1.describe)('the orderable jobs', () => {
     (0, node_test_1.it)('are on the price list, and every question has a way through', () => {
         const ids = Object.keys(core.ORDERABLE_JOBS);
-        strict_1.default.equal(ids.length, 10);
+        strict_1.default.equal(ids.length, 17);
         for (const id of ids) {
-            strict_1.default.ok(FIXED_PRICE_JOBS.some((j) => j.id === id && ['montaj', 'elektrik'].includes(j.serviceId)), id);
+            strict_1.default.ok(FIXED_PRICE_JOBS.some((j) => j.id === id && ['montaj', 'elektrik', 'su_tesisati'].includes(j.serviceId)), id);
             for (const q of core.ORDERABLE_JOBS[id]) {
                 strict_1.default.ok(q.options.some((o) => !o.blocks), `${id}.${q.id}`);
                 strict_1.default.equal(new Set(q.options.map((o) => o.id)).size, q.options.length);
@@ -246,6 +246,31 @@ const HOUR = 60 * 60 * 1000;
         await strict_1.default.rejects(place({}, { city: 'Rize', district: 'Merkez' }), /bu ilçede/);
         await place({}, { city: 'Artvin', district: 'Merkez' });
         strict_1.default.deepEqual([order().city, order().district, job().status], ['Artvin', 'Merkez', 'open']);
+    });
+    (0, node_test_1.it)('files simple plumbing under the trade the usta has, open at once', async () => {
+        const plumbing = Object.keys(core.ORDERABLE_JOBS).filter((id) => core.normalizeOrderItems([{ jobId: id, quantity: 1 }])[0].job.serviceId === 'su_tesisati');
+        strict_1.default.equal(plumbing.length, 7);
+        store.set('users/usta1', { ...store.get('users/usta1'), serviceCategories: ['su_tesisati', 'elektrik'] });
+        store.set('providerFixedPrices/usta1', {
+            city: 'İzmir', fees: { Bornova: 0 }, prices: { priz_anahtar: 100, ...Object.fromEntries(plumbing.map((id) => [id, 1000])) },
+        });
+        for (const id of plumbing) {
+            const given = Object.fromEntries(core.ORDERABLE_JOBS[id].map((q) => [q.id, q.options.find((o) => !o.blocks).id]));
+            store.delete('jobs/is1');
+            store.delete('fixedPriceOrders/is1');
+            const created = await place({ items: [{ jobId: id, quantity: 1 }], answers: { [id]: given }, seenTotal: 1180, feeConsent: undefined });
+            strict_1.default.deepEqual([created.projectDeskReview, job().status, job().serviceId], [false, 'open', 'su_tesisati'], id);
+        }
+        // A plumber who is also an electrician does no montaj: never filed under it.
+        const mixed = core.normalizeOrderItems([{ jobId: 'priz_anahtar', quantity: 1 }, { jobId: 'sifon', quantity: 1 }]);
+        strict_1.default.equal(core.orderService(mixed).serviceId, 'elektrik');
+        marketClosed = { su_tesisati: false };
+        store.delete('jobs/is1');
+        store.delete('fixedPriceOrders/is1');
+        await strict_1.default.rejects(place({
+            items: mixed.map(({ job: j }) => ({ jobId: j.id, quantity: 1 })), seenTotal: 1298, feeConsent: undefined,
+            answers: { priz_anahtar: { yer: 'ayni', belirti: 'yok' }, sifon: { parca: 'var', yer: 'lavabo' } },
+        }), /şu an kapalı/, 'a closed trade stays closed inside a mixed basket');
     });
     (0, node_test_1.it)('opens a district the staff have not opened, but not a category they closed by hand', async () => {
         marketClosed = { montaj: false };

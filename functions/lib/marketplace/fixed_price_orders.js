@@ -184,7 +184,7 @@ async function prepareFixedPriceOrder(params) {
     const providerId = text(raw.providerId);
     const quote = await quoteOrder({ ...params, providerId, items: raw.items });
     const { items, prices, fee, amount, total } = quote;
-    if (params.categoryOverrides?.[(0, fixed_price_order_core_1.orderService)(items).serviceId] === false) {
+    if (items.some(({ job }) => params.categoryOverrides?.[job.serviceId] === false)) {
         throw new https_1.HttpsError('failed-precondition', 'Bu hizmet bu ilçede şu an kapalı.');
     }
     const answers = (0, fixed_price_order_core_1.checkOrderAnswers)(items, raw.answers);

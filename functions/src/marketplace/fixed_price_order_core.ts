@@ -1,6 +1,6 @@
 /**
  * Ordering at an usta's fixed price (owner decisions 2026-12-30 ten jobs,
- * 2027-01-01 all of Türkiye; closed to customers until opened): pure rules, no I/O.
+ * 2027-01-01 all of Türkiye, simple plumbing jobs added; closed to customers until opened): pure rules, no I/O.
  *
  * The customer picks jobs of one usta, answers a few scope questions and sends
  * the request; the price is locked, but nothing is paid before the usta has
@@ -49,6 +49,16 @@ const wall = (text: string): OrderQuestion => ({
     { id: 'beton', label: 'Beton ya da tuğla' },
     { id: 'alcipan', label: 'Alçıpan' },
     { id: 'bilmiyorum', label: 'Bilmiyorum' },
+  ],
+});
+
+/** The part is never in the price: without it the usta would come for nothing. */
+const part = (name: string): OrderQuestion => ({
+  id: 'parca',
+  text: `Yeni ${name} elinizde mi?`,
+  options: [
+    { id: 'var', label: 'Evet' },
+    { id: 'yok', label: 'Hayır', blocks: `Yeni ${name} bu fiyata dahil değil. Aldıktan sonra sipariş verin ya da talep oluşturun, ustalar size özel teklif versin.` },
   ],
 });
 
@@ -127,6 +137,73 @@ export const ORDERABLE_JOBS: Readonly<Record<string, readonly OrderQuestion[]>> 
       options: [
         { id: 'yok', label: 'Yok' },
         { id: 'var', label: 'Var', blocks: `Eski dolabın sökülmesi bu fiyata dahil değil. ${ASK_FOR_OFFER}` },
+      ],
+    },
+  ],
+  klozet_kapagi: [part('klozet kapağı')],
+  batarya: [
+    part('batarya'),
+    {
+      id: 'tur',
+      text: 'Batarya nasıl?',
+      options: [
+        { id: 'disarida', label: 'Lavabo, tezgâh ya da duvar üstünde' },
+        { id: 'ankastre', label: 'Gövdesi duvarın içinde (ankastre)', blocks: `Ankastre batarya bu fiyata dahil değil. ${ASK_FOR_OFFER}` },
+      ],
+    },
+  ],
+  sifon: [
+    part('sifon'),
+    {
+      id: 'yer',
+      text: 'Hangi sifon değişecek?',
+      options: [
+        { id: 'lavabo', label: 'Lavabo ya da eviye sifonu' },
+        { id: 'diger', label: 'Küvet, duş ya da başka bir yer', blocks: `Bu fiyat lavabo ve eviye sifonu içindir. ${ASK_FOR_OFFER}` },
+      ],
+    },
+  ],
+  klozet_ic_takim: [
+    part('iç takım'),
+    {
+      id: 'rezervuar',
+      text: 'Rezervuar (su haznesi) nerede?',
+      options: [
+        { id: 'gorunur', label: 'Görünüyor, kapağı açılabiliyor' },
+        { id: 'gomme', label: 'Duvarın içinde (gömme)', blocks: `Gömme rezervuar bu fiyata dahil değil. ${ASK_FOR_OFFER}` },
+      ],
+    },
+  ],
+  basit_gider_acma: [
+    {
+      id: 'yer',
+      text: 'Nerede tıkanıklık var?',
+      options: [
+        { id: 'tek', label: 'Yalnız bir lavabo, eviye ya da duş' },
+        { id: 'klozet', label: 'Klozet', blocks: `Klozet bu fiyata dahil değil. ${ASK_FOR_OFFER}` },
+        { id: 'cok', label: 'Birden fazla yerde', blocks: `Bu, ana hattın tıkalı olduğunu gösterebilir; ana hat bu fiyata dahil değil. ${ASK_FOR_OFFER}` },
+      ],
+    },
+  ],
+  ara_musluk: [
+    part('musluk'),
+    {
+      id: 'boru',
+      text: 'Musluğun bağlı olduğu boru kırık mı ya da duvardan su geliyor mu?',
+      options: [
+        { id: 'hayir', label: 'Hayır' },
+        { id: 'evet', label: 'Evet', blocks: `Duvar içindeki boru işi bu fiyata dahil değil. ${ASK_FOR_OFFER}` },
+      ],
+    },
+  ],
+  dus_seti: [
+    part('duş seti'),
+    {
+      id: 'tur',
+      text: 'Duş sistemi nasıl?',
+      options: [
+        { id: 'disarida', label: 'Hortum bataryaya dışarıdan bağlı' },
+        { id: 'ankastre', label: 'Duvarın içinde (ankastre)', blocks: `Ankastre sistem bu fiyata dahil değil. ${ASK_FOR_OFFER}` },
       ],
     },
   ],
@@ -243,9 +320,12 @@ export function checkOrderAnswers(items: readonly OrderItem[], raw: unknown): st
   );
 }
 
-/** Mixed baskets are montaj work: every such usta also offers it (fixedPriceJobsFor). */
+/**
+ * The one service the job is filed under: always one this usta has a price in,
+ * so the offer gate finds a trade they have. Montaj wins in a mixed basket.
+ */
 export function orderService(items: readonly OrderItem[]): { serviceId: string; name: string } {
-  const serviceId = items.every(({ job }) => job.serviceId === 'elektrik') ? 'elektrik' : 'montaj';
+  const serviceId = (items.find(({ job }) => job.serviceId === 'montaj') ?? items[0]).job.serviceId;
   return { serviceId, name: FIXED_PRICE_SERVICES[serviceId] };
 }
 

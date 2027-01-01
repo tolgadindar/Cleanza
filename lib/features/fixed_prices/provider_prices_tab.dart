@@ -42,10 +42,6 @@ class _ProviderPricesTabState extends ConsumerState<ProviderPricesTab> with Auto
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        if (widget.isPreview) ...[
-          mutedText('Fiyatlarınız müşterilere henüz açık değil. Açıldığında böyle görünecek.'),
-          const SizedBox(height: 12),
-        ],
         FutureBuilder<PublicProviderPrices>(
           future: _prices,
           builder: (context, snap) {
@@ -70,7 +66,18 @@ class _ProviderPricesTabState extends ConsumerState<ProviderPricesTab> with Auto
               );
             }
             // "Merkez" exists in many provinces: the own district counts only in the same one.
-            return _list(prices, user?.city == prices.city ? user?.district : null);
+            final list = _list(prices, user?.city == prices.city ? user?.district : null);
+            if (!widget.isPreview) return list;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                mutedText(prices.customerOpen
+                    ? 'Müşteriler fiyatlarınızı böyle görüyor.'
+                    : 'Fiyatlarınız müşterilere henüz açık değil. Açıldığında böyle görünecek.'),
+                const SizedBox(height: 12),
+                list,
+              ],
+            );
           },
         ),
         ProviderProductsSection(providerId: widget.providerId),
@@ -104,6 +111,11 @@ class _ProviderPricesTabState extends ConsumerState<ProviderPricesTab> with Auto
         const SizedBox(height: 8),
         mutedText('Ödeyeceğiniz toplam tutar. Servis ücreti, Cleanza hizmet bedeli ve KDV’si içindedir. '
             'Birden fazla iş birlikte alınırsa servis ücreti bir kez eklenir.'),
+        if (!widget.isPreview && p.order == null) ...[
+          const SizedBox(height: 8),
+          mutedText('Bu fiyatlara uygulamadan sipariş vermek henüz açık değil. '
+              'Talep oluşturursanız ustalar size teklif verebilir.'),
+        ],
         for (final service in p.services) ...[
           const SizedBox(height: 16),
           titleText(service.name),
