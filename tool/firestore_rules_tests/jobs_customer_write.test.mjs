@@ -2,7 +2,7 @@
 import { after, before, beforeEach, test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { deleteField, doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { deleteDoc, deleteField, doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 
 let env;
 const accepted = {
@@ -22,6 +22,7 @@ beforeEach(() =>
     const put = (path, data) => setDoc(doc(ctx.firestore(), path), data);
     await put('jobs/accepted', accepted);
     await put('jobs/open', open);
+    await put('jobs/paid', { ...accepted, status: 'offer_accepted', paymentStatus: 'odemeAlindi' });
     await put('jobs/phone', { ...open, status: 'pending_phone_verification' });
     await put('jobs/test', { ...accepted, customerId: 'super', userId: 'super', isTestData: true });
     await put('jobs/fakeTest', { ...accepted, isTestData: true });
@@ -48,6 +49,12 @@ test('the customer cannot mark a job paid, accept an offer or change the price',
     ]) {
       await assertFails(updateDoc(at('cust1', `jobs/${id}`), change));
     }
+  }
+});
+
+test('nobody deletes a job, paid or not', async () => {
+  for (const id of ['paid', 'accepted', 'open']) {
+    for (const uid of ['cust1', 'usta1', 'evil', 'staff1']) await assertFails(deleteDoc(at(uid, `jobs/${id}`)));
   }
 });
 
