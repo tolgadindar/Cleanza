@@ -690,7 +690,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           constraints: const BoxConstraints(maxWidth: 720),
                           child: Text(
                             pricesOpen
-                                ? 'İlçenizdeki ustaların hazır fiyatlarını karşılaştırın. İsterseniz talep açıp teklif de bekleyebilirsiniz.'
+                                ? 'Ustaların hazır fiyatlarını karşılaştırın. İsterseniz talep açıp teklif de bekleyebilirsiniz.'
                                 : 'Hizmeti seçin, ihtiyacınızı anlatın; uygun ustaları ve teklifleri karşılaştırıp işi Cleanza üzerinden takip edin.',
                             style: TextStyle(
                               fontSize: heroBodySize,
@@ -1294,7 +1294,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       _buildCta(
         icon: Icons.sell_rounded,
         title: 'Usta fiyatlarını gör',
-        text: 'Teklif beklemeyin; ilçenizdeki ustaların fiyatları hazır.',
+        text: priceCtaText(ref, _customerPlace),
         onTap: _openPrices,
       ),
       TextButton(

@@ -49,6 +49,14 @@ Future<String?> pricedServiceFor(WidgetRef ref, {required String categoryName, r
   }
 }
 
+/// Under the main button: promises prices only where the district has some.
+String priceCtaText(WidgetRef ref, CustomerPlace? place) {
+  final found = place == null ? null : ref.watch(districtUstasProvider(place)).valueOrNull;
+  return found != null && found.ustas.isNotEmpty
+      ? 'Teklif beklemeyin; ilçenizdeki ustaların fiyatları hazır.'
+      : 'İlçe seçin, oraya gelen ustaların fiyatlarını görün.';
+}
+
 /// Home page: the ustas of the customer's district with their prices.
 class HomePriceList extends ConsumerWidget {
   const HomePriceList({super.key, required this.place, required this.onSeeAll});
