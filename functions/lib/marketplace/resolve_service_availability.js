@@ -8,6 +8,7 @@ const provider_match_helpers_1 = require("./provider_match_helpers");
 const discovery_rules_1 = require("./discovery_rules");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const market_location_management_1 = require("../admin/market_location_management");
+const usta_opening_1 = require("./usta_opening");
 exports.UNAVAILABLE_MESSAGE = 'Bu bölgede bu hizmet için henüz aktif ustamız bulunmamaktadır.';
 exports.DISCOVERY_UNAVAILABLE_MESSAGE = 'Bu bölgede keşif hizmeti verebilecek aktif ustamız bulunmamaktadır.';
 exports.MISSING_LOCATION_MESSAGE = 'Önce hizmet konumunuzu seçin.';
@@ -75,7 +76,15 @@ async function resolveServiceAvailability(input) {
             testRunId: input.testRunId,
             sandboxReadsLiveMarket: true,
         });
-        if (!market.allowed) {
+        if (!market.allowed &&
+            !((input.environment ?? 'live') === 'live' &&
+                (await (0, usta_opening_1.openedByUsta)({
+                    city,
+                    district,
+                    categoryId: categoryId || categoryName,
+                    needsSiteVisit: (0, discovery_rules_1.requiresDiscoveryForJob)(input) || input.requiresDiscoveryHint === true,
+                    categoryOverrides: market.categoryOverrides,
+                })))) {
             return {
                 available: false,
                 requiresDiscovery: false,
@@ -86,7 +95,8 @@ async function resolveServiceAvailability(input) {
                 message: market.message,
             };
         }
-        categoryOverrides = market.categoryOverrides;
+        // Opened by an usta: the match below counts, not what staff set for a closed district.
+        categoryOverrides = market.allowed ? market.categoryOverrides : undefined;
     }
     // Admin manuel kategori kontrolü: usta-varsa-otomatik-açılır sistemin yerini
     // alır. Override yoksa (undefined) eski otomatik davranış aynen sürer.

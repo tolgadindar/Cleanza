@@ -48,6 +48,7 @@ const phase12_domain_1 = require("./phase12_domain");
 const payment_helpers_1 = require("./payment_helpers");
 const provider_finance_private_1 = require("./provider_finance_private");
 const market_location_management_1 = require("../admin/market_location_management");
+const usta_opening_1 = require("../marketplace/usta_opening");
 const organization_membership_1 = require("../marketplace/organization_membership");
 const corporate_recurring_system_1 = require("../marketplace/corporate_recurring_system");
 const iyzico_submerchant_1 = require("./iyzico_submerchant");
@@ -287,7 +288,9 @@ async function createIyzicoCheckoutSessionHandler(request) {
     const paymentEnvironment = (0, iyzico_config_1.assertIyzicoEnvironmentForRecord)(config, job.isTestData === true);
     const serviceCity = String(job.city ?? '').trim();
     const serviceDistrict = String(job.district ?? '').trim();
-    if (serviceCity && serviceDistrict) {
+    // A request an usta's own district opened can also be paid, even if that usta has left since.
+    const openedByUsta = !productOrder && job.marketOpenedBy === usta_opening_1.MARKET_OPENED_BY_USTA;
+    if (serviceCity && serviceDistrict && !openedByUsta) {
         await (0, market_location_management_1.assertMarketLocationAllowed)({
             city: serviceCity,
             district: serviceDistrict,

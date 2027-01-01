@@ -319,6 +319,7 @@ import {
   sendCrmWeeklyRedTeamReport,
   sendCrmWeeklyRedTeamReportNow,
 } from './admin/crm_weekly_report';
+import { adCoverageReportCron, sendAdCoverageReportNow } from './growth/ad_coverage_report';
 import { processPendingProviderApplicationCases } from './admin/crm_backlog_sweep';
 import {
   applyLeaderboardRewardsCron,
@@ -913,6 +914,8 @@ export {
   sendAgentActivityReportNow,
   sendCrmWeeklyRedTeamReport,
   sendCrmWeeklyRedTeamReportNow,
+  adCoverageReportCron,
+  sendAdCoverageReportNow,
   processPendingProviderApplicationCases,
   providerLeaderboardCron,
   getProviderLeaderboard,

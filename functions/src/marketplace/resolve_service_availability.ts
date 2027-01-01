@@ -12,6 +12,7 @@ import {
 import { requiresDiscoveryForJob } from './discovery_rules';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 import { resolveMarketEligibilityForAddress } from '../admin/market_location_management';
+import { openedByUsta } from './usta_opening';
 
 export type AvailabilityReasonCode =
   | 'available'
@@ -142,7 +143,17 @@ export async function resolveServiceAvailability(
       testRunId: input.testRunId,
       sandboxReadsLiveMarket: true,
     });
-    if (!market.allowed) {
+    if (
+      !market.allowed &&
+      !((input.environment ?? 'live') === 'live' &&
+        (await openedByUsta({
+          city,
+          district,
+          categoryId: categoryId || categoryName,
+          needsSiteVisit: requiresDiscoveryForJob(input) || input.requiresDiscoveryHint === true,
+          categoryOverrides: market.categoryOverrides,
+        })))
+    ) {
       return {
         available: false,
         requiresDiscovery: false,
@@ -153,7 +164,8 @@ export async function resolveServiceAvailability(
         message: market.message,
       };
     }
-    categoryOverrides = market.categoryOverrides;
+    // Opened by an usta: the match below counts, not what staff set for a closed district.
+    categoryOverrides = market.allowed ? market.categoryOverrides : undefined;
   }
 
   // Admin manuel kategori kontrolü: usta-varsa-otomatik-açılır sistemin yerini
