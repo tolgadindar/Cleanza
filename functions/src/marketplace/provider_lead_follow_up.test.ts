@@ -205,6 +205,7 @@ describe('buildDigest', () => {
       pendingApproval: [
         { name: 'C', ready: true },
         { name: 'D', ready: false },
+        { name: 'F', ready: false, remindersEnded: true },
       ],
       approvedNoProduct: ['E'],
     });
@@ -212,6 +213,9 @@ describe('buildDigest', () => {
     assert.ok(d.body.indexOf('ELLE ARAYIN') < d.body.indexOf('BELGESİ TAMAM'));
     assert.match(d.body, /wa\.me\/905554445566/);
     assert.match(d.pushBody, /1 ustaya ürün yardımı/);
+    // Nothing automatic reaches F any more, so F is not listed as being reminded.
+    assert.match(d.body, /OTOMATİK HATIRLATMA BİTTİ \(elle ulaşın\):\n- F\n/);
+    assert.match(d.body, /SMS ve Elif hatırlatıyor\):\n- D\n/);
   });
 });
 

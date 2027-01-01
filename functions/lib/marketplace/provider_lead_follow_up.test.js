@@ -165,6 +165,7 @@ const completeDocs = {
             pendingApproval: [
                 { name: 'C', ready: true },
                 { name: 'D', ready: false },
+                { name: 'F', ready: false, remindersEnded: true },
             ],
             approvedNoProduct: ['E'],
         });
@@ -172,6 +173,9 @@ const completeDocs = {
         strict_1.default.ok(d.body.indexOf('ELLE ARAYIN') < d.body.indexOf('BELGESİ TAMAM'));
         strict_1.default.match(d.body, /wa\.me\/905554445566/);
         strict_1.default.match(d.pushBody, /1 ustaya ürün yardımı/);
+        // Nothing automatic reaches F any more, so F is not listed as being reminded.
+        strict_1.default.match(d.body, /OTOMATİK HATIRLATMA BİTTİ \(elle ulaşın\):\n- F\n/);
+        strict_1.default.match(d.body, /SMS ve Elif hatırlatıyor\):\n- D\n/);
     });
 });
 (0, node_test_1.describe)('providerLeadFollowUpInstructions', () => {

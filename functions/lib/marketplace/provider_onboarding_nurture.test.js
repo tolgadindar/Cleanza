@@ -40,6 +40,10 @@ const at = (stamp) => Date.parse(`${stamp}+03:00`);
         strict_1.default.match(nurtureSrc, /await requestProviderCall\(/);
         strict_1.default.doesNotMatch(nurtureSrc, /triggerProviderOnboardingCall|triggerProviderApplicationFollowUpCall/);
     });
+    (0, node_test_1.it)('leaves an usta alone who asked us to stop, and never suspends one whose document was turned down', () => {
+        strict_1.default.match(nurtureSrc, /if \(user\.outreachOptOut === true\) continue;/);
+        strict_1.default.match(nurtureSrc, /const noResponse = needsInterview \|\| !hasRejectedDoc\(user\);\s+if \(noResponse && /);
+    });
 });
 (0, node_test_1.describe)('usta application call: approved script', () => {
     const all = ['identity_document', 'residence_address_document', 'criminal_record_document'];

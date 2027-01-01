@@ -87,9 +87,18 @@ export function isProviderBlocked(user: Json): boolean {
   return status === 'suspended' || status === 'rejected' || status === 'closed';
 }
 
+/** Not uploaded, or rejected and waiting for a new upload (same rule as provider_document_status.dart). */
 export function missingRequiredDocs(user: Json): Array<{ id: string; label: string }> {
   const docs = (user.verificationDocuments as Json | undefined) ?? {};
-  return ALWAYS_REQUIRED_DOCS.filter((d) => !docs[d.id]);
+  return ALWAYS_REQUIRED_DOCS.filter((d) => !docs[d.id] || isRejectedDoc(docs[d.id]));
+}
+
+const isRejectedDoc = (entry: unknown) => (entry as Json | undefined)?.status === 'rejected';
+
+/** The usta did upload; a document of theirs was turned down. */
+export function hasRejectedDoc(user: Json): boolean {
+  const docs = (user.verificationDocuments as Json | undefined) ?? {};
+  return ALWAYS_REQUIRED_DOCS.some((d) => isRejectedDoc(docs[d.id]));
 }
 
 // Mirrors lib/models/user_model.dart's `needsProviderInterview` getter — a

@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { parseUstaCall } from '../support/voice_outbound_satisfaction_call';
 import {
+  hasRejectedDoc,
+  missingRequiredDocs,
   manualCallsFor,
   mergeCalls,
   outreachFacts,
@@ -254,5 +256,29 @@ describe('providerOutreachAutomation endpoint', () => {
   it('the office note never reaches the spoken script', () => {
     const dial = src.slice(src.indexOf('await triggerProviderApplicationFollowUpCall('), src.indexOf('if (placed.ok && note)'));
     assert.doesNotMatch(dial, /\bnote\b/);
+  });
+});
+
+describe('usta documents: a rejected one is missing again', () => {
+  const doc = (status: string) => ({ status });
+  const user = (status: string) => ({
+    verificationDocuments: {
+      identity_document: doc('approved'),
+      residence_address_document: doc('pending'),
+      criminal_record_document: doc(status),
+    },
+  });
+
+  it('so reminders and calls go on', () => {
+    assert.deepEqual(missingRequiredDocs(user('rejected')).map((d) => d.id), ['criminal_record_document']);
+    assert.equal(hasRejectedDoc(user('rejected')), true);
+    const facts = outreachFacts('u1', { ...user('rejected'), serviceCategories: ['elektrik'] }, { nowMs: 0, calls: [], listingCount: 0 });
+    assert.equal(facts.onboardingIncomplete, true);
+  });
+
+  it('uploaded documents waiting for review are not chased', () => {
+    assert.deepEqual(missingRequiredDocs(user('pending')), []);
+    assert.equal(hasRejectedDoc(user('pending')), false);
+    assert.equal(hasRejectedDoc({}), false);
   });
 });

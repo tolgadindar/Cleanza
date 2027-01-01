@@ -1050,11 +1050,9 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offerStatus', 'status', 'offerCount', 'updatedAt'])
         )
       );
-      allow delete: if isSignedIn()
-        && resource.data.get('jobKind', '') != 'product_install' && (
-        resource.data.customerId == request.auth.uid
-        || ('userId' in resource.data && resource.data.userId == request.auth.uid)
-      );
+      // A customer cancels a job (cancelCustomerJob), nobody deletes one: the
+      // payment, the offers and the usta's record of the work point to it.
+      allow delete: if false;
 
       match /private/customer {
         allow read: if canReadJobPrivateCustomer(jobId);

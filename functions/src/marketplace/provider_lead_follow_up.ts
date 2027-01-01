@@ -52,7 +52,9 @@ import {
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
 import { missingDocumentLabels } from './provider_document_nudge';
 import { firstCallClaimRef, isFirstCallClaimed, signupLinkSmsSent } from './provider_outreach';
+import { ONBOARDING_MAX_AGE_MS } from './provider_outreach_policy';
 import { PROVIDER_QUICK_LEADS_COLLECTION, resolveLeadAlertRecipient } from './provider_quick_lead';
+import { allDocs } from './query_pages';
 
 const db = () => adminFirestore();
 type Json = Record<string, unknown>;
@@ -73,6 +75,8 @@ export const RESULT_READ_DELAY_MS = 30 * MINUTE_MS;
 export const MAX_CALLS_PER_LEAD = 2;
 /** A lead older than this is no longer called (it goes to the digest instead). */
 export const LEAD_MAX_AGE_MS = 21 * DAY_MS;
+/** Signing up by phone links the lead at once (phone_otp.ts); the repair here only covers misses. */
+export const LINK_REPAIR_MAX_AGE_MS = 60 * DAY_MS;
 export const CALL_CLAIM_MS = 10 * MINUTE_MS;
 export const DEFAULT_DAILY_CALL_CAP = 10;
 /** Separate from the follow-up ceiling so a backlog never delays a new applicant;
@@ -314,12 +318,16 @@ async function claimDailyCall(nowMs: number, cap: number, counter: 'calls' | 'in
 type RunStats = { linked: number; called: number; ended: number; approvalTasks: number; productTasks: number };
 
 async function runLeads(settings: FollowUpSettings, nowMs: number, stats: RunStats): Promise<void> {
-  const snap = await db().collection(PROVIDER_QUICK_LEADS_COLLECTION).where('status', '==', 'new').limit(300).get();
+  const leads = await allDocs(db().collection(PROVIDER_QUICK_LEADS_COLLECTION).where('status', '==', 'new'));
   let callsLeft = MAX_CALLS_PER_RUN;
-  for (const doc of snap.docs) {
+  for (const doc of leads) {
     const lead = doc.data() as Json;
     if (lead.isTestData === true) continue;
     const followUp = (lead.followUp as Json | undefined) ?? {};
+    const finished = ['reached', 'unreached', 'skipped'].includes(String(followUp.state));
+    // Finished leads stay "new" for good; without this the run grows for ever.
+    const createdAt = millisOf(lead.createdAt);
+    if (finished && createdAt != null && nowMs - createdAt > LINK_REPAIR_MAX_AGE_MS) continue;
     const phone = normalizePhoneE164(lead.phone);
 
     // 1. Link repair — the account exists, the lead just never got linked.
@@ -333,7 +341,7 @@ async function runLeads(settings: FollowUpSettings, nowMs: number, stats: RunSta
         continue;
       }
     }
-    if (['reached', 'unreached', 'skipped'].includes(String(followUp.state))) continue;
+    if (finished) continue;
 
     // 2. Calls.
     const decision = decideLead(lead, settings, nowMs);
@@ -502,8 +510,8 @@ async function createTaskOnce(params: {
 
 async function runTasks(settings: FollowUpSettings, nowMs: number, stats: RunStats): Promise<void> {
   let left = MAX_TASKS_PER_RUN;
-  const pending = await db().collection('users').where('providerStatus', '==', 'pending_review').limit(300).get();
-  for (const doc of pending.docs) {
+  const pending = await allDocs(db().collection('users').where('providerStatus', '==', 'pending_review'));
+  for (const doc of pending) {
     if (left <= 0) return;
     const user = doc.data() as Json;
     if (!needsApprovalTask(user, nowMs)) continue;
@@ -529,8 +537,8 @@ async function runTasks(settings: FollowUpSettings, nowMs: number, stats: RunSta
     }
   }
 
-  const approved = await db().collection('users').where('providerStatus', '==', 'approved').limit(300).get();
-  for (const doc of approved.docs) {
+  const approved = await allDocs(db().collection('users').where('providerStatus', '==', 'approved'));
+  for (const doc of approved) {
     if (left <= 0) return;
     const user = doc.data() as Json;
     if (!needsProductTask(user, 0, nowMs)) continue; // cheap checks first
@@ -585,7 +593,8 @@ export type DigestInput = {
   newLeads24h: number;
   waitingLeads: Array<{ name: string; phone: string; state: string }>;
   unreachedLeads: Array<{ name: string; phone: string }>;
-  pendingApproval: Array<{ name: string; ready: boolean }>;
+  /** `remindersEnded`: signed up over 30 days ago, so nothing automatic reaches them any more. */
+  pendingApproval: Array<{ name: string; ready: boolean; remindersEnded?: boolean }>;
   approvedNoProduct: string[];
 };
 
@@ -615,7 +624,12 @@ export function buildDigest(input: DigestInput): { subject: string; body: string
     lines.push('', 'BELGESİ TAMAM, ONAYINIZI BEKLİYOR (CRM > Usta Belge Onayı):');
     for (const p of ready.slice(0, 30)) lines.push(`- ${p.name}`);
   }
-  const missing = input.pendingApproval.filter((p) => !p.ready);
+  const ended = input.pendingApproval.filter((p) => !p.ready && p.remindersEnded);
+  if (ended.length > 0) {
+    lines.push('', 'BELGE/KATEGORİ EKSİK, OTOMATİK HATIRLATMA BİTTİ (elle ulaşın):');
+    for (const p of ended.slice(0, 30)) lines.push(`- ${p.name}`);
+  }
+  const missing = input.pendingApproval.filter((p) => !p.ready && !p.remindersEnded);
   if (missing.length > 0) {
     lines.push('', 'Hesap açmış, belge/kategori eksik (SMS ve Elif hatırlatıyor):');
     for (const p of missing.slice(0, 30)) lines.push(`- ${p.name}`);
@@ -638,10 +652,10 @@ export function buildDigest(input: DigestInput): { subject: string; body: string
 }
 
 async function collectDigest(nowMs: number): Promise<DigestInput> {
-  const leadsSnap = await db().collection(PROVIDER_QUICK_LEADS_COLLECTION).where('status', '==', 'new').limit(300).get();
+  const leads = await allDocs(db().collection(PROVIDER_QUICK_LEADS_COLLECTION).where('status', '==', 'new'));
   const waitingLeads: DigestInput['waitingLeads'] = [];
   const unreachedLeads: DigestInput['unreachedLeads'] = [];
-  for (const doc of leadsSnap.docs) {
+  for (const doc of leads) {
     const lead = doc.data() as Json;
     if (lead.isTestData === true) continue;
     const name = typeof lead.fullName === 'string' ? lead.fullName.slice(0, 80) : 'İsimsiz';
@@ -652,18 +666,25 @@ async function collectDigest(nowMs: number): Promise<DigestInput> {
   const recentSnap = await db()
     .collection(PROVIDER_QUICK_LEADS_COLLECTION)
     .where('createdAt', '>=', new Date(nowMs - DAY_MS))
-    .limit(300)
+    .orderBy('createdAt')
     .get();
 
-  const pendingSnap = await db().collection('users').where('providerStatus', '==', 'pending_review').limit(300).get();
-  const pendingApproval = pendingSnap.docs
+  const pending = await allDocs(db().collection('users').where('providerStatus', '==', 'pending_review'));
+  const pendingApproval = pending
     .map((d) => d.data() as Json)
     .filter((u) => u.userType === 'provider' && u.isTestData !== true && !isApproved(u))
-    .map((u) => ({ name: displayNameOf(u), ready: interviewDone(u) && missingDocumentLabels(u).length === 0 }));
+    .map((u) => ({
+      name: displayNameOf(u),
+      ready: interviewDone(u) && missingDocumentLabels(u).length === 0,
+      remindersEnded: nowMs - (millisOf(u.createdAt) ?? 0) > ONBOARDING_MAX_AGE_MS,
+      optedOut: u.outreachOptOut === true,
+    }))
+    // Nobody is told to chase an usta who asked us to stop; approving them still counts.
+    .filter((p) => p.ready || !p.optedOut);
 
-  const approvedSnap = await db().collection('users').where('providerStatus', '==', 'approved').limit(300).get();
+  const approved = await allDocs(db().collection('users').where('providerStatus', '==', 'approved'));
   const approvedNoProduct: string[] = [];
-  for (const doc of approvedSnap.docs) {
+  for (const doc of approved) {
     const user = doc.data() as Json;
     if (user.userType !== 'provider' || user.isTestData === true || !isProductCategoryUsta(user)) continue;
     const listings = await db().collection('productListings').where('providerId', '==', doc.id).limit(1).get();
