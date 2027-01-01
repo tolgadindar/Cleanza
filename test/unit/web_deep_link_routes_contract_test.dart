@@ -90,6 +90,9 @@ void main() {
         '/t': '$customerApp/t',
         '/takip': '$customerApp/#/customer-home',
         '/indir': '$customerApp/indir',
+        // The two removed Konak pages lead to the general service pages.
+        '/izmir/konak-elektrik-ustasi': '/hizmetler/elektrik-ustasi',
+        '/izmir/konak-tadilat-ustasi': '/hizmetler/tadilat-onarim',
       });
     });
 
