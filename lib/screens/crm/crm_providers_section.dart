@@ -13,7 +13,9 @@ import '../../utils/feedback_utils.dart';
 import '../admin_provider_review_screen.dart';
 import 'crm_fixed_prices_screen.dart';
 import 'crm_provider_360_screen.dart';
+import 'crm_usta_follow_up_screen.dart';
 import 'widgets/crm_dashboard_widgets.dart';
+import 'widgets/crm_expandable_list.dart';
 import 'widgets/crm_lead_tile.dart';
 import 'widgets/crm_signup_sms_card.dart';
 
@@ -118,6 +120,19 @@ class CrmProvidersSection extends ConsumerWidget {
           Card(
             margin: EdgeInsets.zero,
             child: ListTile(
+              leading: const Icon(Icons.today_outlined),
+              title: const Text('Bugün kime ulaşalım'),
+              subtitle: const Text('Kaydı, belgesi ya da vergi/IBAN bilgisi eksik ustalar'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => CrmUstaFollowUpScreen(staff: staff)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            margin: EdgeInsets.zero,
+            child: ListTile(
               leading: const Icon(Icons.sell_outlined),
               title: const Text('Sabit fiyat girişleri'),
               subtitle: const Text('Kim fiyat girdi, kim girmedi'),
@@ -144,11 +159,9 @@ class CrmProvidersSection extends ConsumerWidget {
                   'Seçince "Bekleyen başvurular"a geçerler.',
               child: Material(
                 type: MaterialType.transparency,
-                child: Column(
-                  children: unfinished
-                      .take(20)
-                      .map((p) => _unfinishedTile(context, p))
-                      .toList(),
+                child: CrmExpandableList(
+                  initialCount: 20,
+                  children: [for (final p in unfinished) _unfinishedTile(context, p)],
                 ),
               ),
             ),
@@ -221,11 +234,9 @@ class CrmProvidersSection extends ConsumerWidget {
                 if (pending.isEmpty) {
                   return const CrmEmptyState(message: 'Henüz kayıt yok.');
                 }
-                return Column(
-                  children: pending
-                      .take(8)
-                      .map((p) => _providerTile(context, p))
-                      .toList(),
+                return CrmExpandableList(
+                  initialCount: 8,
+                  children: [for (final p in pending) _providerTile(context, p)],
                 );
               },
             ),
@@ -251,11 +262,9 @@ class CrmProvidersSection extends ConsumerWidget {
                 if (providers.isEmpty) {
                   return const CrmEmptyState(message: 'Henüz kayıt yok.');
                 }
-                return Column(
-                  children: providers
-                      .take(12)
-                      .map((p) => _providerTile(context, p))
-                      .toList(),
+                return CrmExpandableList(
+                  initialCount: 12,
+                  children: [for (final p in providers) _providerTile(context, p)],
                 );
               },
             ),

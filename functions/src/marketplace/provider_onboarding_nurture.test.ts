@@ -50,6 +50,11 @@ describe('usta onboarding: written reminders', () => {
     assert.match(nurtureSrc, /await requestProviderCall\(/);
     assert.doesNotMatch(nurtureSrc, /triggerProviderOnboardingCall|triggerProviderApplicationFollowUpCall/);
   });
+
+  it('leaves an usta alone who asked us to stop, and never suspends one whose document was turned down', () => {
+    assert.match(nurtureSrc, /if \(user\.outreachOptOut === true\) continue;/);
+    assert.match(nurtureSrc, /const noResponse = needsInterview \|\| !hasRejectedDoc\(user\);\s+if \(noResponse && /);
+  });
 });
 
 describe('usta application call: approved script', () => {

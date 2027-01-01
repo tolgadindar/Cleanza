@@ -4,6 +4,7 @@ exports.providerOutreachAutomation = exports.PRODUCT_CALL_TOPIC_PENDING_APPROVAL
 exports.isProviderApproved = isProviderApproved;
 exports.isProviderBlocked = isProviderBlocked;
 exports.missingRequiredDocs = missingRequiredDocs;
+exports.hasRejectedDoc = hasRejectedDoc;
 exports.missingInterview = missingInterview;
 exports.outreachFacts = outreachFacts;
 exports.mergeCalls = mergeCalls;
@@ -76,9 +77,16 @@ function isProviderBlocked(user) {
     const status = text(user.providerStatus);
     return status === 'suspended' || status === 'rejected' || status === 'closed';
 }
+/** Not uploaded, or rejected and waiting for a new upload (same rule as provider_document_status.dart). */
 function missingRequiredDocs(user) {
     const docs = user.verificationDocuments ?? {};
-    return ALWAYS_REQUIRED_DOCS.filter((d) => !docs[d.id]);
+    return ALWAYS_REQUIRED_DOCS.filter((d) => !docs[d.id] || isRejectedDoc(docs[d.id]));
+}
+const isRejectedDoc = (entry) => entry?.status === 'rejected';
+/** The usta did upload; a document of theirs was turned down. */
+function hasRejectedDoc(user) {
+    const docs = user.verificationDocuments ?? {};
+    return ALWAYS_REQUIRED_DOCS.some((d) => isRejectedDoc(docs[d.id]));
 }
 // Mirrors lib/models/user_model.dart's `needsProviderInterview` getter — a
 // provider created via the phone-OTP quick-signup (provider_quick_signup_screen

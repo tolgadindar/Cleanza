@@ -110,6 +110,7 @@ describe('usta belge SMS (2026-12-06)', () => {
       residence_address_document: { status: 'approved' },
       criminal_record_document: { status: 'pending' },
     };
+    assert.deepEqual(decideAccountNudge(user({ outreachOptOut: true }), NOON), { kind: 'done', reason: 'opt_out' });
     assert.deepEqual(decideAccountNudge(user({ verificationDocuments: allUploaded }), NOON), {
       kind: 'done',
       reason: 'documents_uploaded',

@@ -217,3 +217,24 @@ const verdict = (now, extra = {}, reason = 'belge_eksik') => (0, provider_outrea
         strict_1.default.doesNotMatch(dial, /\bnote\b/);
     });
 });
+(0, node_test_1.describe)('usta documents: a rejected one is missing again', () => {
+    const doc = (status) => ({ status });
+    const user = (status) => ({
+        verificationDocuments: {
+            identity_document: doc('approved'),
+            residence_address_document: doc('pending'),
+            criminal_record_document: doc(status),
+        },
+    });
+    (0, node_test_1.it)('so reminders and calls go on', () => {
+        strict_1.default.deepEqual((0, provider_outreach_1.missingRequiredDocs)(user('rejected')).map((d) => d.id), ['criminal_record_document']);
+        strict_1.default.equal((0, provider_outreach_1.hasRejectedDoc)(user('rejected')), true);
+        const facts = (0, provider_outreach_1.outreachFacts)('u1', { ...user('rejected'), serviceCategories: ['elektrik'] }, { nowMs: 0, calls: [], listingCount: 0 });
+        strict_1.default.equal(facts.onboardingIncomplete, true);
+    });
+    (0, node_test_1.it)('uploaded documents waiting for review are not chased', () => {
+        strict_1.default.deepEqual((0, provider_outreach_1.missingRequiredDocs)(user('pending')), []);
+        strict_1.default.equal((0, provider_outreach_1.hasRejectedDoc)(user('pending')), false);
+        strict_1.default.equal((0, provider_outreach_1.hasRejectedDoc)({}), false);
+    });
+});
