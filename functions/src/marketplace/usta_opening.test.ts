@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { HttpsError } from 'firebase-functions/v2/https';
 
-import { pricedPlaces, withoutClosedPlaces } from './fixed_price_places';
-import { assertServiceRequestAllowed, chosenDistricts, coverageOf, openedByUsta, OpeningUsta } from './usta_opening';
+import { withoutClosedPlaces } from './fixed_price_places';
+import { assertServiceRequestAllowed, chosenDistricts, coverageOf, openedByPrices, openedByUsta, OpeningUsta } from './usta_opening';
 
 /** Priced for the chosen districts and categories unless `priced` says otherwise. */
 export function usta(over: Record<string, unknown> = {}): OpeningUsta {
@@ -57,9 +57,10 @@ describe('the districts an usta priced', () => {
   });
 
   it('old district names and missing Turkish letters are read as today', () => {
-    const priced = pricedPlaces(
+    const priced = openedByPrices(
       { ...usta(), userType: 'provider' },
       { city: 'ankara', prices: { avize_takma: 500 }, fees: { Kazan: 0 } },
+      {},
       0,
     );
     assert.deepEqual(priced, { city: 'Ankara', districts: ['Kahramankazan'], serviceIds: ['elektrik'] });
@@ -106,19 +107,21 @@ describe('the price list behind it', () => {
   const day = 24 * 60 * 60 * 1000;
 
   it('needs an approved usta, a job price and a district', () => {
-    assert.deepEqual(pricedPlaces(user, list, 0)?.districts, ['Kadıköy']);
-    assert.equal(pricedPlaces(user, undefined, 0), null);
-    assert.equal(pricedPlaces(user, { ...list, prices: {} }, 0), null);
-    assert.equal(pricedPlaces(user, { ...list, fees: {} }, 0), null);
-    assert.equal(pricedPlaces({ ...user, providerStatus: 'pending', isProviderApproved: false }, list, 0), null);
+    assert.deepEqual(openedByPrices(user, list, {}, 0)?.districts, ['Kadıköy']);
+    assert.equal(openedByPrices(user, undefined, {}, 0), null);
+    assert.equal(openedByPrices(user, { ...list, prices: {} }, {}, 0), null);
+    assert.equal(openedByPrices(user, { ...list, fees: {} }, {}, 0), null);
+    assert.equal(openedByPrices({ ...user, providerStatus: 'pending', isProviderApproved: false }, list, {}, 0), null);
+    assert.equal(openedByPrices({ ...user, isActive: false }, list, {}, 0), null);
   });
 
   it('closes again when nobody confirmed it for 60 days', () => {
-    assert.notEqual(pricedPlaces(user, { ...list, ...at60 }, 59 * day), null);
-    assert.equal(pricedPlaces(user, { ...list, ...at60 }, 61 * day), null);
+    assert.notEqual(openedByPrices(user, { ...list, ...at60 }, {}, 59 * day), null);
+    assert.equal(openedByPrices(user, { ...list, ...at60 }, {}, 61 * day), null);
   });
 
   it('leaves out a place staff closed', () => {
+    assert.deepEqual(openedByPrices(user, list, { closedPlaces: ['İstanbul|Kadıköy'] }, 0)?.districts, []);
     assert.deepEqual(withoutClosedPlaces({ closedPlaces: ['İstanbul|Fatih'] }, 'İstanbul', ['Fatih', 'Kadıköy']), ['Kadıköy']);
     assert.deepEqual(withoutClosedPlaces({ closedPlaces: ['İstanbul'] }, 'İstanbul', ['Kadıköy']), []);
   });

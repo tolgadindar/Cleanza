@@ -4,6 +4,7 @@ exports.MARKET_OPENED_BY_USTA = exports.OPENING_CATEGORIES = void 0;
 exports.chosenDistricts = chosenDistricts;
 exports.worksIn = worksIn;
 exports.coverageOf = coverageOf;
+exports.openedByPrices = openedByPrices;
 exports.loadOpeningUstas = loadOpeningUstas;
 exports.ustaOpeningEnabled = ustaOpeningEnabled;
 exports.openedByUsta = openedByUsta;
@@ -14,9 +15,8 @@ exports.assertServiceRequestAllowed = assertServiceRequestAllowed;
  *
  * A district staff have not opened in `market_locations` still takes requests
  * for a category as long as one real usta has a price for it there
- * (fixed_price_places.ts) and can take the job. Only the
- * service category opens: emergency jobs, product sales and corporate
- * onboarding keep following `market_locations`. A district staff opened by
+ * (`pricedCoverage`) and can take the job. Only the service category opens:
+ * emergency jobs, product sales and corporate onboarding keep following `market_locations`. A district staff opened by
  * hand is untouched, and so is a category they closed there by hand.
  *
  * Stricter than provider_match_helpers.ts on purpose. That file shows an usta
@@ -32,6 +32,7 @@ const provider_finance_private_1 = require("../payments/provider_finance_private
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const category_id_registry_1 = require("./category_id_registry");
 const discovery_rules_1 = require("./discovery_rules");
+const fixed_price_core_1 = require("./fixed_price_core");
 const fixed_price_places_1 = require("./fixed_price_places");
 const provider_match_helpers_1 = require("./provider_match_helpers");
 /** The categories customers pick from (JobIntakeConfig.mainCategoryLabels in the app). */
@@ -99,6 +100,18 @@ function coverageOf(ustas, place) {
         open: ready > 0 && siteVisitCovered && !NEVER_AUTOMATIC.has(categoryId),
     };
 }
+const amounts = (raw) => Object.fromEntries(Object.entries((raw ?? {})).filter((e) => typeof e[1] === 'number'));
+/** `pricedCoverage` of a stored price list, in today's district names and without the places staff closed. */
+function openedByPrices(user, saved, settings, nowMs) {
+    if (!saved)
+        return null;
+    const list = { city: saved.city, prices: amounts(saved.prices), fees: amounts(saved.fees), confirmedAtMs: (0, fixed_price_core_1.timeMs)(saved.confirmedAt) };
+    const priced = (0, fixed_price_core_1.pricedCoverage)(user, list, nowMs);
+    if (!priced)
+        return null;
+    const districts = priced.districts.map((name) => (0, tr_provinces_1.canonicalDistrict)(priced.city, name) ?? name);
+    return { ...priced, districts: (0, fixed_price_places_1.withoutClosedPlaces)(settings, priced.city, districts) };
+}
 /** Every approved usta, with the two private facts the rule needs. */
 async function loadOpeningUstas() {
     const db = (0, admin_sdk_1.adminFirestore)();
@@ -118,15 +131,12 @@ async function loadOpeningUstas() {
     const prices = new Map(saved.map((d) => [d.id, d.data()]));
     const now = Date.now();
     const complete = new Set(finance.filter((d) => (0, provider_finance_private_1.isCompleteFinanceProfile)(d.data() ?? {})).map((d) => d.id));
-    return snap.docs.map((doc) => {
-        const priced = (0, fixed_price_places_1.pricedPlaces)(doc.data(), prices.get(doc.id), now);
-        return {
-            ...doc.data(),
-            uid: doc.id,
-            financeComplete: complete.has(doc.id),
-            priced: priced && { ...priced, districts: (0, fixed_price_places_1.withoutClosedPlaces)(settings.data() ?? {}, priced.city, priced.districts) },
-        };
-    });
+    return snap.docs.map((doc) => ({
+        ...doc.data(),
+        uid: doc.id,
+        financeComplete: complete.has(doc.id),
+        priced: openedByPrices(doc.data(), prices.get(doc.id), settings.data() ?? {}, now),
+    }));
 }
 async function ustaOpeningEnabled() {
     const snap = await (0, admin_sdk_1.adminFirestore)().collection('system_settings').doc('ustaOpening').get();

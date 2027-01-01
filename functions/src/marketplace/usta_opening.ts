@@ -4,9 +4,8 @@
  *
  * A district staff have not opened in `market_locations` still takes requests
  * for a category as long as one real usta has a price for it there
- * (fixed_price_places.ts) and can take the job. Only the
- * service category opens: emergency jobs, product sales and corporate
- * onboarding keep following `market_locations`. A district staff opened by
+ * (`pricedCoverage`) and can take the job. Only the service category opens:
+ * emergency jobs, product sales and corporate onboarding keep following `market_locations`. A district staff opened by
  * hand is untouched, and so is a category they closed there by hand.
  *
  * Stricter than provider_match_helpers.ts on purpose. That file shows an usta
@@ -23,7 +22,8 @@ import { isCompleteFinanceProfile } from '../payments/provider_finance_private';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 import { canonicalCategoryKey } from './category_id_registry';
 import { requiresDiscoveryForJob } from './discovery_rules';
-import { PricedPlaces, pricedPlaces, withoutClosedPlaces } from './fixed_price_places';
+import { PricedCoverage, pricedCoverage, timeMs } from './fixed_price_core';
+import { withoutClosedPlaces } from './fixed_price_places';
 import {
   getProviderServiceAreas,
   isEligibleDiscoveryProvider,
@@ -58,7 +58,7 @@ const NEVER_AUTOMATIC = new Set(['pest_control', 'periodic_maintenance']);
 
 export const MARKET_OPENED_BY_USTA = 'usta_coverage';
 
-export type OpeningUsta = ProviderUserDoc & { financeComplete: boolean; priced: PricedPlaces | null };
+export type OpeningUsta = ProviderUserDoc & { financeComplete: boolean; priced: PricedCoverage | null };
 
 /** province|district pairs this usta chose, as the official list spells them. */
 export function chosenDistricts(provider: ProviderUserDoc): Set<string> {
@@ -125,6 +125,19 @@ export function coverageOf(
   };
 }
 
+const amounts = (raw: unknown): Record<string, number> =>
+  Object.fromEntries(Object.entries((raw ?? {}) as Json).filter((e): e is [string, number] => typeof e[1] === 'number'));
+
+/** `pricedCoverage` of a stored price list, in today's district names and without the places staff closed. */
+export function openedByPrices(user: Json, saved: Json | undefined, settings: Json, nowMs: number): PricedCoverage | null {
+  if (!saved) return null;
+  const list = { city: saved.city, prices: amounts(saved.prices), fees: amounts(saved.fees), confirmedAtMs: timeMs(saved.confirmedAt) };
+  const priced = pricedCoverage(user, list, nowMs);
+  if (!priced) return null;
+  const districts = priced.districts.map((name) => canonicalDistrict(priced.city, name) ?? name);
+  return { ...priced, districts: withoutClosedPlaces(settings, priced.city, districts) };
+}
+
 /** Every approved usta, with the two private facts the rule needs. */
 export async function loadOpeningUstas(): Promise<OpeningUsta[]> {
   const db = adminFirestore();
@@ -143,15 +156,12 @@ export async function loadOpeningUstas(): Promise<OpeningUsta[]> {
   const prices = new Map(saved.map((d) => [d.id, d.data()]));
   const now = Date.now();
   const complete = new Set(finance.filter((d) => isCompleteFinanceProfile(d.data() ?? {})).map((d) => d.id));
-  return snap.docs.map((doc) => {
-    const priced = pricedPlaces(doc.data(), prices.get(doc.id), now);
-    return {
-      ...doc.data(),
-      uid: doc.id,
-      financeComplete: complete.has(doc.id),
-      priced: priced && { ...priced, districts: withoutClosedPlaces(settings.data() ?? {}, priced.city, priced.districts) },
-    };
-  });
+  return snap.docs.map((doc) => ({
+    ...doc.data(),
+    uid: doc.id,
+    financeComplete: complete.has(doc.id),
+    priced: openedByPrices(doc.data(), prices.get(doc.id), settings.data() ?? {}, now),
+  }));
 }
 
 export async function ustaOpeningEnabled(): Promise<boolean> {
