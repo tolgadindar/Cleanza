@@ -48,8 +48,8 @@
   <h1 id="title">Montajıyla birlikte ürünler</h1>
   <p class="sub">Fiyatlar ürün ve montaj toplamıdır. Usta evinize gelir, takar.</p>
 
-  <label for="district">İlçeniz (İzmir)</label>
-  <select id="district"><option value="">Tüm İzmir</option></select>
+  <label for="district">İlçeniz</label>
+  <select id="district"><option value="">Tüm ilçeler</option></select>
   <p class="hint" id="district-hint">İlçenizi seçin, ürün ve montaj fiyatını görün.</p>
 
   <section class="card" id="view-loading"><p class="text">Ürünler yükleniyor...</p></section>
@@ -73,7 +73,7 @@
   <div><button type="button" class="no" id="consent-no">Reddet</button><button type="button" id="consent-yes">Kabul et</button></div>
 </div>
 <script type="module">
-  import * as vitrin from './urun-vitrin.js?v=20261227';
+  import * as vitrin from './urun-vitrin.js?v=20270101';
 
   // --- Cookie-free step counter (./adim-sayaci.js) ---------------------------
   const counter = import('./adim-sayaci.js?v=20261219').then((m) => {
@@ -159,6 +159,8 @@
     }
     if (mine !== run) return;
     fillDistricts(data.districts);
+    // Which province the list is for, as the server answers it.
+    if (data.city) document.querySelector('label[for=district]').textContent = 'İlçeniz (' + data.city + ')';
     const cards = (fromVideo || fromMore) && !more
       ? videoFirst(data.items)
       : data.items.map((item, i) => vitrin.card(item, district, !more && i < FIRST_SCREEN));

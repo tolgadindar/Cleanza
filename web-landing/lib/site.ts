@@ -69,16 +69,6 @@ export const PUBLIC_ROUTES: { path: string; title: string; description: string }
       "Türkiye genelinde büyüyen usta ve hizmet platformu: ilçenizde açık olan hizmetleri görün, onaylı ustaya ulaşın, işinizi uygulamadan takip edin.",
   },
   {
-    path: "/izmir/konak-elektrik-ustasi",
-    title: "Konak Elektrik Ustası",
-    description: "İzmir Konak'ta elektrik arızası, priz, aydınlatma ve tesisat işleri için talep oluşturun.",
-  },
-  {
-    path: "/izmir/konak-tadilat-ustasi",
-    title: "Konak Tadilat Ustası",
-    description: "İzmir Konak'ta küçük tadilat ve ev onarım işleri için talep oluşturun.",
-  },
-  {
     path: "/hizmetler",
     title: "Hizmetler",
     description: "Cleanza üzerinden talep edebileceğiniz hizmet kategorileri.",

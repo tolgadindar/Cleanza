@@ -47,7 +47,7 @@ export default function AvizeVitrini({ initial }: { initial: AvizeShowcase | nul
       <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="max-w-3xl">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--accent)] sm:text-sm">
-            İzmir · Avize ve aydınlatma
+            Avize ve aydınlatma
           </p>
           <h1
             id="avize-baslik"

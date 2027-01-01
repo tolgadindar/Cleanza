@@ -150,7 +150,7 @@ class _CrmInternalTeamScreenState extends State<CrmInternalTeamScreen> {
           controller: controller,
           decoration: const InputDecoration(
             labelText: 'İl',
-            hintText: 'örn. İzmir',
+            hintText: 'örn. İstanbul',
           ),
         ),
         actions: [

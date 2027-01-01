@@ -199,7 +199,7 @@
     </p>
 
     <div id="buy" hidden>
-      <label for="district">İzmir’de montaj hangi ilçede?</label>
+      <label for="district">Montaj hangi ilçede?</label>
       <div id="quotes" role="group" aria-label="İlçeye göre ürün ve montaj fiyatları"></div>
       <select id="district" aria-describedby="price-note district-error"></select>
       <p class="error" id="district-error" role="alert"></p>
@@ -447,7 +447,7 @@
   async function showOthers() {
     const run = ++othersRun;
     try {
-      vitrin = vitrin || await import('./urun-vitrin.js?v=20261227');
+      vitrin = vitrin || await import('./urun-vitrin.js?v=20270101');
       const district = $('district').value || rememberedDistrict();
       const data = await vitrin.fetchShowcase(publicCall, { district, listingId, limit: 8 });
       if (run !== othersRun) return;
@@ -538,8 +538,8 @@
       return;
     }
 
-    // The label was written for the İzmir pilot; a product elsewhere names its own province.
-    if (page.city && page.city !== 'İzmir') {
+    // The limit stays visible where the district is chosen: the product's own province.
+    if (page.city) {
       document.querySelector('label[for=district]').textContent = 'Montaj hangi ilçede? (' + page.city + ')';
     }
     const select = $('district');

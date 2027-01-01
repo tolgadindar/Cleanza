@@ -132,7 +132,7 @@ async function runFor(fromMs, minutes) {
         strict_1.default.equal(o.openingFor(TEXTS, 'Işık Avize & Aydınlatma <script>'), "Merhaba, ben Cleanza'nın yapay zekâ asistanı Elif. Işık Avize & Aydınlatma script ile mi görüşüyorum? Yarım dakikanızı alabilir miyim?");
         const script = o.scriptFor(TEXTS, 'montaj');
         for (const sentence of [
-            "\"Cleanza, İzmir'de dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri.\"",
+            "\"Cleanza, dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri.\"",
             '"Ayrıntıyı yetkili arkadaşımız kısaca anlatsın isteriz; sizi aramasında sakınca var mı?"',
             '"Hangi saat uygun, kimi sormalıyız?"',
             '"Teşekkür ederim, arkadaşım belirttiğiniz saatte arayacak. İyi çalışmalar."',
@@ -150,17 +150,17 @@ async function runFor(fromMs, minutes) {
         strict_1.default.ok(SMS.length <= 150, String(SMS.length));
         strict_1.default.equal(o.textsApproved(TEXTS), true);
     });
-    (0, node_test_1.it)('İstanbul and Ankara hear their own approved sentence, everyone else the İzmir one (owner, 2026-12-30)', async () => {
-        const izmir = "Cleanza, İzmir'de dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri.";
+    (0, node_test_1.it)('İstanbul and Ankara hear their own approved sentence, everyone else the one without a city (owner, 2027-01-01)', async () => {
+        const general = "Cleanza, dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri.";
         const istanbul = "Cleanza, dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri. İstanbul'da satıcı ağımızı yeni kuruyoruz.";
         const ankara = "Cleanza, dükkânların ürünlerini montajıyla birlikte internetten satabildiği bir pazaryeri. Ankara'da satıcı ağımızı yeni kuruyoruz.";
         await o.importProspects([row(1, { il: 'İstanbul' }), row(2, { il: 'Ankara' }), row(3)], FRI_10 - DAY);
         enable();
         await runFor(FRI_10, 60);
         strict_1.default.equal(dialed.length, 3);
-        for (const [n, said] of [[1, istanbul], [2, ankara], [3, izmir]]) {
+        for (const [n, said] of [[1, istanbul], [2, ankara], [3, general]]) {
             const topic = dialed.find((d) => d.toNumber === phoneOf(n)).topic;
-            for (const pitch of [istanbul, ankara, izmir])
+            for (const pitch of [istanbul, ankara, general])
                 strict_1.default.equal(topic.includes(`"${pitch}"`), pitch === said, `${n} ${pitch}`);
         }
     });
@@ -369,7 +369,7 @@ async function runFor(fromMs, minutes) {
     });
     (0, node_test_1.it)('a refusal before any question, or a promise not to call again, closes the firm', () => {
         const opening = "merhaba, ben cleanza'nın yapay zekâ asistanı elif. firma 1 ile mi görüşüyorum? yarım dakikanızı alabilir miyim?";
-        const pitch = "cleanza, izmir'de dükkânların ürünlerini montajıyla birlikte internetten satabil...";
+        const pitch = "cleanza, dükkânların ürünlerini montajıyla birlikte internetten satabil...";
         const question = 'ayrıntıyı yetkili arkadaşımız kısaca anlatsın isteriz; sizi aramasında sakınca var mı?';
         const verdict = (userLines, agentLines, answers = {}) => o.readVerdict({ outcome: 'reached', userLines, agentLines, phone: '' }, { tekrar_arama_istemiyor: false, yanlis_numara: false, ...answers });
         // The three real calls of 11 and 15 December.

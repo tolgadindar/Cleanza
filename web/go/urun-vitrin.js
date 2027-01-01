@@ -122,7 +122,7 @@ export function card(item, district, eager = false) {
   // and gets the old "X TL'den".
   const known = !inDistrict && item.priceMax >= item.price;
   const range = known && item.priceMax > item.price;
-  if (!inDistrict && !(known && !range)) body.appendChild(el('div', 'pfrom', range ? "İzmir'de" : 'En düşük'));
+  if (!inDistrict && !(known && !range)) body.appendChild(el('div', 'pfrom', range ? 'İlçeye göre' : 'En düşük'));
   const price = el('div', 'pprice', inDistrict ? tl.format(item.price)
     : range ? '' : known ? amount(item.price) + ' TL' : amount(item.price) + " TL'den");
   // A long range breaks after the dash, never inside a number.

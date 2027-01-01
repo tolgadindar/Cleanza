@@ -1128,7 +1128,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                   user?.district != null && user?.city != null
                                   ? "${user!.district}, ${user.city}"
                                   : (_guestDistrict != null
-                                        ? "$_guestDistrict, ${_guestCity ?? TurkishCities.defaultCity}"
+                                        ? [_guestDistrict, ?_guestCity].join(', ')
                                         : (user?.city ??
                                               "Konum: il ve ilçe seçin"));
                               return Row(
@@ -3063,13 +3063,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               district: _guestDistrict,
             );
             final current = location.city != null ? location : guestLocation;
-            String selectedCity = current.city ?? TurkishCities.defaultCity;
-            String selectedDistrict =
-                current.district ??
-                TurkishCities.districtsForCity(selectedCity).first;
+            // No province is assumed: nobody is shown İzmir before choosing.
+            String? selectedCity = current.city;
+            String? selectedDistrict = selectedCity == null
+                ? null
+                : current.district ??
+                      TurkishCities.districtsForCity(selectedCity).first;
 
             return StatefulBuilder(
               builder: (context, setModalState) {
+                final districts = selectedCity == null
+                    ? const <String>[]
+                    : TurkishCities.districtsForCity(selectedCity!);
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -3105,6 +3110,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       ),
                       decoration: InputDecoration(
                         labelText: 'İl',
+                        hintText: 'İlinizi seçin',
+                        hintStyle: TextStyle(color: AppTheme.secondaryGrey),
                         labelStyle: TextStyle(color: AppTheme.textCream),
                       ),
                       items: [
@@ -3136,13 +3143,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     SizedBox(
                       height: 150,
                       child: ListView.builder(
-                        itemCount: TurkishCities.districtsForCity(
-                          selectedCity,
-                        ).length,
+                        itemCount: districts.length,
                         itemBuilder: (context, index) {
-                          final district = TurkishCities.districtsForCity(
-                            selectedCity,
-                          )[index];
+                          final district = districts[index];
                           final isSelected = district == selectedDistrict;
                           return InkWell(
                             onTap: () {
@@ -3188,15 +3191,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        onPressed: () async {
+                        onPressed: selectedCity == null || selectedDistrict == null
+                            ? null
+                            : () async {
                           try {
                             final firestoreService = ref.read(
                               firestoreServiceProvider,
                             );
                             if (user != null) {
                               final updatedUser = user.copyWith(
-                                city: selectedCity,
-                                district: selectedDistrict,
+                                city: selectedCity!,
+                                district: selectedDistrict!,
                                 updatedAt: DateTime.now(),
                               );
                               await firestoreService.updateUser(updatedUser);
@@ -3216,8 +3221,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                               }
                             } else {
                               await _saveGuestLocation(
-                                city: selectedCity,
-                                district: selectedDistrict,
+                                city: selectedCity!,
+                                district: selectedDistrict!,
                               );
                               ref.invalidate(
                                 customerCategoryAvailabilityProvider,

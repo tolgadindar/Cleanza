@@ -302,6 +302,6 @@ const tokenOf = (message) => message.match(/\/t#([A-Za-z0-9_-]{16})$/)?.[1] ?? '
         }
         const hosting = JSON.parse((0, node_fs_1.readFileSync)((0, node_path_1.resolve)(root, 'firebase.json'), 'utf8')).hosting;
         const landing = hosting.find((h) => h.target === 'landing');
-        strict_1.default.deepEqual(landing.redirects.map((r) => r.source), ['/t', '/takip', '/indir']);
+        strict_1.default.deepEqual(landing.redirects.map((r) => r.source), ['/t', '/takip', '/indir', '/izmir/konak-elektrik-ustasi', '/izmir/konak-tadilat-ustasi']);
     });
 });

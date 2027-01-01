@@ -186,7 +186,7 @@ class CustomerHomeSections {
     );
   }
 
-  /// Ürün + montaj pazaryeri girişi (Faz A: İzmir, avize).
+  /// Ürün + montaj pazaryeri girişi (Faz A: avize).
   static Widget installedProductsEntry({required VoidCallback onTap}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -215,7 +215,7 @@ class CustomerHomeSections {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'İzmir · usta getirip taksın, ödeme montaja kadar güvende',
+                        'Usta getirip taksın, ödeme montaja kadar güvende',
                         style: TextStyle(color: AppTheme.secondaryGrey, fontSize: 12),
                       ),
                     ],

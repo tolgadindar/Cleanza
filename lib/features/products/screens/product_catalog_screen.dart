@@ -161,7 +161,7 @@ class _ProductCatalogScreenState extends ConsumerState<ProductCatalogScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    titleText('İzmir\'in her yerinde montajlı ürünler'),
+                    titleText('Montajıyla birlikte ürünler'),
                     const SizedBox(height: 4),
                     mutedText(
                       'Fiyatlara ürün, montaj ve hizmet bedeli dahildir. '

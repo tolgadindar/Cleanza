@@ -803,11 +803,11 @@ class _ProviderInterviewScreenState
           setState(() => _changeCity(val));
         },
       ),
-      if (_serviceCity != null && _serviceCity != TurkishCities.defaultCity) ...[
+      if (_serviceCity != null) ...[
         SizedBox(height: 6.h),
         Text(
-          'Müşteri taleplerini il il açıyoruz. İlinde henüz açılmadıysa kaydın '
-          'hazır bekler.',
+          'Bir ilçe, orada fiyatını yazan onaylı usta olunca müşteriye açılır. '
+          'Onayından sonra fiyatlarını yazman yeterli.',
           style: TextStyle(
             color: colorScheme.onSurface.withOpacity(0.75),
             fontSize: 13.sp,

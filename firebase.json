@@ -34,6 +34,16 @@
           "source": "/indir",
           "destination": "https://app.cleanza.com.tr/indir",
           "type": 302
+        },
+        {
+          "source": "/izmir/konak-elektrik-ustasi",
+          "destination": "/hizmetler/elektrik-ustasi",
+          "type": 301
+        },
+        {
+          "source": "/izmir/konak-tadilat-ustasi",
+          "destination": "/hizmetler/tadilat-onarim",
+          "type": 301
         }
       ],
       "headers": [
