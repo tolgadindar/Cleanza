@@ -45,6 +45,7 @@ const voice_outbound_satisfaction_call_1 = require("../support/voice_outbound_sa
 const staff_permissions_1 = require("../admin/staff_permissions");
 const provider_outreach_1 = require("./provider_outreach");
 const provider_outreach_policy_1 = require("./provider_outreach_policy");
+const query_pages_1 = require("./query_pages");
 const db = () => admin.firestore();
 function text(value) {
     return String(value ?? '').trim();
@@ -148,20 +149,12 @@ async function loadProviderDocs(nowMs, onlyProviderId) {
         const snap = await users.doc(onlyProviderId).get();
         return snap.exists ? [snap] : [];
     }
-    const [providers, newUsers] = await Promise.all([
-        users.where('userType', '==', 'provider').limit(300).get(),
-        // Sign-ups of the last week, so a new usta is never lost behind that limit.
-        users
-            .where('createdAt', '>=', admin.firestore.Timestamp.fromMillis(nowMs - 7 * 24 * 3600000))
-            .limit(300)
-            .get(),
-    ]);
-    const byId = new Map(providers.docs.map((d) => [d.id, d]));
-    for (const d of newUsers.docs) {
-        if (d.data().userType === 'provider')
-            byId.set(d.id, d);
-    }
-    return [...byId.values()];
+    // Exactly the sign-ups this cron works on. All of them: a fixed limit would
+    // skip the same ustas on every run.
+    const recent = await (0, query_pages_1.readPages)(users
+        .where('createdAt', '>=', admin.firestore.Timestamp.fromMillis(nowMs - provider_outreach_policy_1.ONBOARDING_MAX_AGE_MS))
+        .orderBy('createdAt'));
+    return recent.filter((d) => d.data().userType === 'provider');
 }
 /**
  * Finds providers stuck between "registered" and "approved" — either still
@@ -191,6 +184,9 @@ async function runProviderOnboardingNurture(onlyProviderId) {
         // A second record of an usta who is active under another account.
         if (user.duplicateOfUid)
             continue;
+        // "Beni aramayın" holds for every channel, not only for calls.
+        if (user.outreachOptOut === true)
+            continue;
         const needsInterview = (0, provider_outreach_1.missingInterview)(user);
         // Checking docs before the interview is even done would nag about the
         // wrong missing step — a quick-signup provider has no documents UI
@@ -206,9 +202,11 @@ async function runProviderOnboardingNurture(onlyProviderId) {
         // Don't nurture long-abandoned accounts (signed up before this feature
         // existed, or before the 2026-10-11 fixes) — one SMS five+ days late is
         // still fine, but a months-old dead lead should stay quiet forever.
-        if (hoursElapsed > 24 * 30)
+        if (now - createdAtMs > provider_outreach_policy_1.ONBOARDING_MAX_AGE_MS)
             continue;
-        if (createdAtMs >= SCHEDULE_LAUNCH_MS && hoursElapsed >= SUSPEND_AFTER_HOURS && user.isActive !== false) {
+        // Somebody whose document was turned down did respond.
+        const noResponse = needsInterview || !(0, provider_outreach_1.hasRejectedDoc)(user);
+        if (noResponse && createdAtMs >= SCHEDULE_LAUNCH_MS && hoursElapsed >= SUSPEND_AFTER_HOURS && user.isActive !== false) {
             try {
                 await doc.ref.set({
                     isActive: false,
@@ -230,6 +228,10 @@ async function runProviderOnboardingNurture(onlyProviderId) {
                 });
             }
         }
+        // The team wrote or spoke to this usta itself (usta_follow_up.ts).
+        const staffContactAt = user.staffContactAt?.toMillis?.() ?? 0;
+        if (now - staffContactAt < MIN_HOURS_BETWEEN_REMINDERS * 3600000)
+            continue;
         const lastSentAt = user.lastOnboardingReminderAt;
         const nextTier = pickNextTier({
             createdAtMs,

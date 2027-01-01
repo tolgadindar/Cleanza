@@ -89,6 +89,7 @@ const user = (extra = {}) => ({
             residence_address_document: { status: 'approved' },
             criminal_record_document: { status: 'pending' },
         };
+        strict_1.default.deepEqual((0, provider_document_nudge_1.decideAccountNudge)(user({ outreachOptOut: true }), NOON), { kind: 'done', reason: 'opt_out' });
         strict_1.default.deepEqual((0, provider_document_nudge_1.decideAccountNudge)(user({ verificationDocuments: allUploaded }), NOON), {
             kind: 'done',
             reason: 'documents_uploaded',

@@ -136,4 +136,19 @@ void main() {
     expect(chip.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     handle.dispose();
   });
+
+  testWidgets('people beyond the first 20 are announced and can be opened', (tester) async {
+    await _pump(tester, unfinished: [
+      for (var i = 0; i < 23; i++) _user({'uid': 'u$i', 'displayName': 'Usta $i'}),
+    ]);
+    Finder row(int i) => find.byKey(ValueKey('unfinished_provider_u$i'), skipOffstage: false);
+    expect(row(19), findsOneWidget);
+    expect(row(22), findsNothing);
+    final more = find.text('Kalan 3 kaydı göster', skipOffstage: false);
+    await tester.ensureVisible(more);
+    await tester.pump();
+    await tester.tap(more);
+    await tester.pump();
+    expect(row(22), findsOneWidget);
+  });
 }

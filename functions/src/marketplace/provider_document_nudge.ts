@@ -110,6 +110,7 @@ export function decideLeadNudge(lead: Json, hasAccount: boolean, nowMs: number):
   if (lead.status === 'registered' || lead.registeredUid || hasAccount) {
     return { kind: 'done', reason: 'has_account' };
   }
+  if ((lead.followUp as Json | undefined)?.optOut === true) return { kind: 'done', reason: 'opt_out' };
   if (typeof lead.phone !== 'string' || !normalizePhoneE164(lead.phone)) return { kind: 'done', reason: 'no_phone' };
   const nudge = (lead.documentNudge as Json | undefined) ?? {};
   const sent = Number(nudge.smsCount) || 0;
@@ -141,6 +142,7 @@ export function decideAccountNudge(user: Json, nowMs: number): NudgeDecision {
   if (user.userType !== 'provider') return { kind: 'done', reason: 'not_provider' };
   if (user.documentNudgeSmsAt != null) return { kind: 'done', reason: 'already_sent' };
   if (isApprovedOrBlocked(user)) return { kind: 'done', reason: 'approved_or_blocked' };
+  if (user.outreachOptOut === true) return { kind: 'done', reason: 'opt_out' };
   if (missingDocumentLabels(user).length === 0) return { kind: 'done', reason: 'documents_uploaded' };
   if (!normalizePhoneE164(user.phoneNumberE164 ?? user.phoneNumber)) return { kind: 'done', reason: 'no_phone' };
   if (nowMs - createdAt >= ACCOUNT_SMS_BEFORE_MS) return { kind: 'done', reason: 'nurture_takes_over' };
@@ -155,7 +157,7 @@ async function hasAccountForPhone(phone: string): Promise<boolean> {
 
 async function runLeadNudges(nowMs: number, budget: { left: number }): Promise<number> {
   const since = new Date(Math.max(nowMs - LEAD_MAX_AGE_MS, DOCUMENT_NUDGE_LAUNCH_MS));
-  const snap = await db().collection(PROVIDER_QUICK_LEADS_COLLECTION).where('createdAt', '>=', since).limit(200).get();
+  const snap = await db().collection(PROVIDER_QUICK_LEADS_COLLECTION).where('createdAt', '>=', since).orderBy('createdAt').get();
   let sent = 0;
   for (const doc of snap.docs) {
     if (budget.left <= 0) break;
@@ -197,7 +199,7 @@ async function runLeadNudges(nowMs: number, budget: { left: number }): Promise<n
 async function runAccountNudges(nowMs: number, budget: { left: number }): Promise<number> {
   const since = new Date(Math.max(nowMs - ACCOUNT_SMS_BEFORE_MS, DOCUMENT_NUDGE_LAUNCH_MS));
   // Single-field range query (no composite index); userType is checked in decideAccountNudge.
-  const snap = await db().collection('users').where('createdAt', '>=', since).limit(300).get();
+  const snap = await db().collection('users').where('createdAt', '>=', since).orderBy('createdAt').get();
   let sent = 0;
   for (const doc of snap.docs) {
     if (budget.left <= 0) break;

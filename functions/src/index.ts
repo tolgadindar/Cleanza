@@ -297,6 +297,7 @@ import {
   suggestFixedPriceJob,
 } from './marketplace/fixed_price_catalog';
 import { providerServiceArea, reviewProviderServiceArea } from './marketplace/provider_service_area';
+import { listUstaFollowUps, recordUstaFollowUp } from './marketplace/usta_follow_up';
 import { setProviderTravelCity } from './marketplace/provider_travel_city';
 import {
   setProviderCapabilityStatus,
@@ -958,6 +959,7 @@ export {
   suggestFixedPriceJob,
 };
 export { providerServiceArea, reviewProviderServiceArea };
+export { listUstaFollowUps, recordUstaFollowUp };
 export { setProviderTravelCity };
 export { getProductInvoiceInfo, attachProductInvoice };
 export { listCommissionInvoices, markCommissionInvoice };

@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.providerLeadFollowUpDigestCron = exports.providerLeadFollowUpCron = exports.providerLeadFirstCall = exports.PRODUCT_MARKETPLACE_LAUNCH_MS = exports.PRODUCT_TASK_AFTER_MS = exports.APPROVAL_TASK_AFTER_MS = exports.DEFAULT_INSTANT_DAILY_CALL_CAP = exports.DEFAULT_DAILY_CALL_CAP = exports.CALL_CLAIM_MS = exports.LEAD_MAX_AGE_MS = exports.MAX_CALLS_PER_LEAD = exports.RESULT_READ_DELAY_MS = exports.SECOND_CALL_EARLIEST_HOUR = exports.SECOND_CALL_MIN_GAP_MS = exports.DAY_MS = exports.HOUR_MS = exports.MINUTE_MS = exports.DAILY_LIMITS_COLLECTION = exports.SETTINGS_DOC = void 0;
+exports.providerLeadFollowUpDigestCron = exports.providerLeadFollowUpCron = exports.providerLeadFirstCall = exports.PRODUCT_MARKETPLACE_LAUNCH_MS = exports.PRODUCT_TASK_AFTER_MS = exports.APPROVAL_TASK_AFTER_MS = exports.DEFAULT_INSTANT_DAILY_CALL_CAP = exports.DEFAULT_DAILY_CALL_CAP = exports.CALL_CLAIM_MS = exports.LINK_REPAIR_MAX_AGE_MS = exports.LEAD_MAX_AGE_MS = exports.MAX_CALLS_PER_LEAD = exports.RESULT_READ_DELAY_MS = exports.SECOND_CALL_EARLIEST_HOUR = exports.SECOND_CALL_MIN_GAP_MS = exports.DAY_MS = exports.HOUR_MS = exports.MINUTE_MS = exports.DAILY_LIMITS_COLLECTION = exports.SETTINGS_DOC = void 0;
 exports.millisOf = millisOf;
 exports.readSettings = readSettings;
 exports.eligibleFromMs = eligibleFromMs;
@@ -66,7 +66,9 @@ const voice_outbound_satisfaction_call_1 = require("../support/voice_outbound_sa
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const provider_document_nudge_1 = require("./provider_document_nudge");
 const provider_outreach_1 = require("./provider_outreach");
+const provider_outreach_policy_1 = require("./provider_outreach_policy");
 const provider_quick_lead_1 = require("./provider_quick_lead");
+const query_pages_1 = require("./query_pages");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 exports.SETTINGS_DOC = 'providerLeadFollowUp';
 exports.DAILY_LIMITS_COLLECTION = 'provider_lead_follow_up_limits';
@@ -82,6 +84,8 @@ exports.RESULT_READ_DELAY_MS = 30 * exports.MINUTE_MS;
 exports.MAX_CALLS_PER_LEAD = 2;
 /** A lead older than this is no longer called (it goes to the digest instead). */
 exports.LEAD_MAX_AGE_MS = 21 * exports.DAY_MS;
+/** Signing up by phone links the lead at once (phone_otp.ts); the repair here only covers misses. */
+exports.LINK_REPAIR_MAX_AGE_MS = 60 * exports.DAY_MS;
 exports.CALL_CLAIM_MS = 10 * exports.MINUTE_MS;
 exports.DEFAULT_DAILY_CALL_CAP = 10;
 /** Separate from the follow-up ceiling so a backlog never delays a new applicant;
@@ -305,13 +309,18 @@ async function claimDailyCall(nowMs, cap, counter) {
     });
 }
 async function runLeads(settings, nowMs, stats) {
-    const snap = await db().collection(provider_quick_lead_1.PROVIDER_QUICK_LEADS_COLLECTION).where('status', '==', 'new').limit(300).get();
+    const leads = await (0, query_pages_1.allDocs)(db().collection(provider_quick_lead_1.PROVIDER_QUICK_LEADS_COLLECTION).where('status', '==', 'new'));
     let callsLeft = MAX_CALLS_PER_RUN;
-    for (const doc of snap.docs) {
+    for (const doc of leads) {
         const lead = doc.data();
         if (lead.isTestData === true)
             continue;
         const followUp = lead.followUp ?? {};
+        const finished = ['reached', 'unreached', 'skipped'].includes(String(followUp.state));
+        // Finished leads stay "new" for good; without this the run grows for ever.
+        const createdAt = millisOf(lead.createdAt);
+        if (finished && createdAt != null && nowMs - createdAt > exports.LINK_REPAIR_MAX_AGE_MS)
+            continue;
         const phone = (0, phone_verification_core_1.normalizePhoneE164)(lead.phone);
         // 1. Link repair — the account exists, the lead just never got linked.
         // Runs for finished leads too: an usta Elif could not reach may sign up later.
@@ -324,7 +333,7 @@ async function runLeads(settings, nowMs, stats) {
                 continue;
             }
         }
-        if (['reached', 'unreached', 'skipped'].includes(String(followUp.state)))
+        if (finished)
             continue;
         // 2. Calls.
         const decision = decideLead(lead, settings, nowMs);
@@ -475,8 +484,8 @@ async function createTaskOnce(params) {
 }
 async function runTasks(settings, nowMs, stats) {
     let left = MAX_TASKS_PER_RUN;
-    const pending = await db().collection('users').where('providerStatus', '==', 'pending_review').limit(300).get();
-    for (const doc of pending.docs) {
+    const pending = await (0, query_pages_1.allDocs)(db().collection('users').where('providerStatus', '==', 'pending_review'));
+    for (const doc of pending) {
         if (left <= 0)
             return;
         const user = doc.data();
@@ -502,8 +511,8 @@ async function runTasks(settings, nowMs, stats) {
             }).catch(() => undefined);
         }
     }
-    const approved = await db().collection('users').where('providerStatus', '==', 'approved').limit(300).get();
-    for (const doc of approved.docs) {
+    const approved = await (0, query_pages_1.allDocs)(db().collection('users').where('providerStatus', '==', 'approved'));
+    for (const doc of approved) {
         if (left <= 0)
             return;
         const user = doc.data();
@@ -577,7 +586,13 @@ function buildDigest(input) {
         for (const p of ready.slice(0, 30))
             lines.push(`- ${p.name}`);
     }
-    const missing = input.pendingApproval.filter((p) => !p.ready);
+    const ended = input.pendingApproval.filter((p) => !p.ready && p.remindersEnded);
+    if (ended.length > 0) {
+        lines.push('', 'BELGE/KATEGORİ EKSİK, OTOMATİK HATIRLATMA BİTTİ (elle ulaşın):');
+        for (const p of ended.slice(0, 30))
+            lines.push(`- ${p.name}`);
+    }
+    const missing = input.pendingApproval.filter((p) => !p.ready && !p.remindersEnded);
     if (missing.length > 0) {
         lines.push('', 'Hesap açmış, belge/kategori eksik (SMS ve Elif hatırlatıyor):');
         for (const p of missing.slice(0, 30))
@@ -601,10 +616,10 @@ function buildDigest(input) {
     };
 }
 async function collectDigest(nowMs) {
-    const leadsSnap = await db().collection(provider_quick_lead_1.PROVIDER_QUICK_LEADS_COLLECTION).where('status', '==', 'new').limit(300).get();
+    const leads = await (0, query_pages_1.allDocs)(db().collection(provider_quick_lead_1.PROVIDER_QUICK_LEADS_COLLECTION).where('status', '==', 'new'));
     const waitingLeads = [];
     const unreachedLeads = [];
-    for (const doc of leadsSnap.docs) {
+    for (const doc of leads) {
         const lead = doc.data();
         if (lead.isTestData === true)
             continue;
@@ -618,16 +633,23 @@ async function collectDigest(nowMs) {
     const recentSnap = await db()
         .collection(provider_quick_lead_1.PROVIDER_QUICK_LEADS_COLLECTION)
         .where('createdAt', '>=', new Date(nowMs - exports.DAY_MS))
-        .limit(300)
+        .orderBy('createdAt')
         .get();
-    const pendingSnap = await db().collection('users').where('providerStatus', '==', 'pending_review').limit(300).get();
-    const pendingApproval = pendingSnap.docs
+    const pending = await (0, query_pages_1.allDocs)(db().collection('users').where('providerStatus', '==', 'pending_review'));
+    const pendingApproval = pending
         .map((d) => d.data())
         .filter((u) => u.userType === 'provider' && u.isTestData !== true && !isApproved(u))
-        .map((u) => ({ name: displayNameOf(u), ready: interviewDone(u) && (0, provider_document_nudge_1.missingDocumentLabels)(u).length === 0 }));
-    const approvedSnap = await db().collection('users').where('providerStatus', '==', 'approved').limit(300).get();
+        .map((u) => ({
+        name: displayNameOf(u),
+        ready: interviewDone(u) && (0, provider_document_nudge_1.missingDocumentLabels)(u).length === 0,
+        remindersEnded: nowMs - (millisOf(u.createdAt) ?? 0) > provider_outreach_policy_1.ONBOARDING_MAX_AGE_MS,
+        optedOut: u.outreachOptOut === true,
+    }))
+        // Nobody is told to chase an usta who asked us to stop; approving them still counts.
+        .filter((p) => p.ready || !p.optedOut);
+    const approved = await (0, query_pages_1.allDocs)(db().collection('users').where('providerStatus', '==', 'approved'));
     const approvedNoProduct = [];
-    for (const doc of approvedSnap.docs) {
+    for (const doc of approved) {
         const user = doc.data();
         if (user.userType !== 'provider' || user.isTestData === true || !isProductCategoryUsta(user))
             continue;

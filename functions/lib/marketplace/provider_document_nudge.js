@@ -133,6 +133,8 @@ function decideLeadNudge(lead, hasAccount, nowMs) {
     if (lead.status === 'registered' || lead.registeredUid || hasAccount) {
         return { kind: 'done', reason: 'has_account' };
     }
+    if (lead.followUp?.optOut === true)
+        return { kind: 'done', reason: 'opt_out' };
     if (typeof lead.phone !== 'string' || !(0, phone_verification_core_1.normalizePhoneE164)(lead.phone))
         return { kind: 'done', reason: 'no_phone' };
     const nudge = lead.documentNudge ?? {};
@@ -167,6 +169,8 @@ function decideAccountNudge(user, nowMs) {
         return { kind: 'done', reason: 'already_sent' };
     if (isApprovedOrBlocked(user))
         return { kind: 'done', reason: 'approved_or_blocked' };
+    if (user.outreachOptOut === true)
+        return { kind: 'done', reason: 'opt_out' };
     if (missingDocumentLabels(user).length === 0)
         return { kind: 'done', reason: 'documents_uploaded' };
     if (!(0, phone_verification_core_1.normalizePhoneE164)(user.phoneNumberE164 ?? user.phoneNumber))
@@ -183,7 +187,7 @@ async function hasAccountForPhone(phone) {
 }
 async function runLeadNudges(nowMs, budget) {
     const since = new Date(Math.max(nowMs - exports.LEAD_MAX_AGE_MS, exports.DOCUMENT_NUDGE_LAUNCH_MS));
-    const snap = await db().collection(provider_quick_lead_1.PROVIDER_QUICK_LEADS_COLLECTION).where('createdAt', '>=', since).limit(200).get();
+    const snap = await db().collection(provider_quick_lead_1.PROVIDER_QUICK_LEADS_COLLECTION).where('createdAt', '>=', since).orderBy('createdAt').get();
     let sent = 0;
     for (const doc of snap.docs) {
         if (budget.left <= 0)
@@ -226,7 +230,7 @@ async function runLeadNudges(nowMs, budget) {
 async function runAccountNudges(nowMs, budget) {
     const since = new Date(Math.max(nowMs - exports.ACCOUNT_SMS_BEFORE_MS, exports.DOCUMENT_NUDGE_LAUNCH_MS));
     // Single-field range query (no composite index); userType is checked in decideAccountNudge.
-    const snap = await db().collection('users').where('createdAt', '>=', since).limit(300).get();
+    const snap = await db().collection('users').where('createdAt', '>=', since).orderBy('createdAt').get();
     let sent = 0;
     for (const doc of snap.docs) {
         if (budget.left <= 0)
