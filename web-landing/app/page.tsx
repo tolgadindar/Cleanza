@@ -8,14 +8,14 @@ import { Section } from "@/components/ContentBlocks";
 import JsonLd from "@/components/JsonLd";
 import PageShell from "@/components/PageShell";
 import { FAQ_ITEMS } from "@/lib/faq";
-import { PILOT_CITY, PILOT_DISCLAIMER } from "@/lib/pilot-locations";
+import { PILOT_DISCLAIMER } from "@/lib/pilot-locations";
 import { SERVICE_CATEGORIES } from "@/lib/services";
 import { fetchAvizeShowcase } from "@/lib/avize";
 import { APP_LINKS, GOOGLE_PLAY_URL, SITE_URL } from "@/lib/site";
 
-const HOME_TITLE = "İzmir Avize: Ürün ve Montaj Fiyatı";
+const HOME_TITLE = "Türkiye Geneli Usta ve Hizmet Platformu";
 const HOME_DESCRIPTION =
-  "İzmir'de avize, sarkıt ve plafonyer seç; ürün ve montaj toplam fiyatını gör. Siparişini online ver, usta gelip taksın.";
+  "Türkiye genelinde büyüyen usta ve hizmet platformu: ilçenizde açık olan hizmetleri görün, onaylı ustaya ulaşın, işinizi uygulamadan takip edin.";
 
 // Home page only; every other page keeps the layout's defaults.
 export const metadata: Metadata = {
@@ -105,9 +105,9 @@ export default async function HomePage() {
             İhtiyacın olan hizmeti bul; teklifleri karşılaştır, işini takip et.
           </h2>
           <p className="max-w-2xl text-base text-white/85 sm:text-lg">
-            Cleanza, bağımsız ustalar ile müşterileri buluşturan bir teknoloji platformudur. İzmir&apos;de
-            hizmet talebi açabilirsin. Usta başvurusunu 81 ilden alıyoruz; bir ilçede onaylı usta
-            olunca o hizmet orada da açılır.
+            Cleanza, bağımsız ustalar ile müşterileri buluşturan bir teknoloji platformudur.
+            Türkiye genelinde büyüyoruz: usta başvurusunu 81 ilden alıyoruz, ilçende onaylı usta
+            olunca o hizmet açılır.
           </p>
           <div className="flex flex-wrap gap-3">
             <CtaButton href={APP_LINKS.guestJobStart} trackingRole="customer">
@@ -331,7 +331,7 @@ export default async function HomePage() {
           <CtaButton href={APP_LINKS.priceResearch} trackingRole="pricing">Uygulamada Fiyat Araştır</CtaButton>
         </Section>
         <Section title="Hizmet bölgeleri" id="pilot">
-          <p><strong>{PILOT_CITY}</strong>&apos;de hizmet talebi açılabilir. Diğer illerde ilçeler, onaylı usta oldukça açılır.</p>
+          <p><strong>Türkiye genelinde</strong> büyüyoruz. Bir ilçede onaylı usta olunca o hizmet orada açılır.</p>
           <p className="text-sm text-white/70">{PILOT_DISCLAIMER}</p>
           <Link href="/hizmet-bolgeleri" className="inline-block font-semibold text-[var(--accent)] hover:underline">
             Bölge detayları →

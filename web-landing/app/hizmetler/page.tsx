@@ -11,8 +11,8 @@ import { buildPageMetadata } from "@/lib/seo";
 import { APP_LINKS, canonicalUrl } from "@/lib/site";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "İzmir Usta ve Hizmet Kategorileri",
-  description: "İzmir'de elektrik, tadilat, tesisat, temizlik ve diğer Cleanza hizmet kategorilerini inceleyin; güncel uygunluğu adresinizle kontrol edin.",
+  title: "Usta ve Hizmet Kategorileri",
+  description: "Elektrik, tadilat, tesisat, temizlik ve diğer Cleanza hizmet kategorilerini inceleyin; güncel uygunluğu adresinizle kontrol edin.",
   path: "/hizmetler",
 });
 
@@ -27,7 +27,7 @@ const serviceJsonLd = {
       name: cat.name,
       description: cat.summary,
       provider: { "@id": `${canonicalUrl("/")}/#organization` },
-      areaServed: "İzmir, Türkiye",
+      areaServed: "Türkiye",
     },
   })),
 };

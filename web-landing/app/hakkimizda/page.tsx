@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage, legalPageMetadata } from "@/components/LegalPage";
-import { PILOT_CITY, PILOT_DISCLAIMER } from "@/lib/pilot-locations";
+import { PILOT_DISCLAIMER } from "@/lib/pilot-locations";
 
 export const metadata: Metadata = legalPageMetadata({
   title: "Hakkımızda",
@@ -27,7 +27,7 @@ export default function HakkimizdaPage() {
       <section>
         <h2 className="text-xl font-semibold text-white">Hizmet bölgeleri</h2>
         <p className="mt-3 text-white/85">
-          <strong>{PILOT_CITY}</strong>&apos;de hizmet talebi açılabilir. Diğer illerde ilçeler, onaylı usta oldukça açılır. {PILOT_DISCLAIMER}
+          <strong>Türkiye genelinde</strong> büyüyoruz. Bir ilçede onaylı usta olunca o hizmet orada açılır. {PILOT_DISCLAIMER}
         </p>
       </section>
 

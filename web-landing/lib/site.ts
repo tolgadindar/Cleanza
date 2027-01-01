@@ -64,9 +64,9 @@ export const APP_LINKS = {
 export const PUBLIC_ROUTES: { path: string; title: string; description: string }[] = [
   {
     path: "/",
-    title: "İzmir Usta ve Hizmet Platformu | Cleanza",
+    title: "Türkiye Geneli Usta ve Hizmet Platformu | Cleanza",
     description:
-      "İzmir'de elektrik ve tadilat başta olmak üzere hizmet talebi oluşturun; uygunluğu doğrulanan ustalardan teklif alın.",
+      "Türkiye genelinde büyüyen usta ve hizmet platformu: ilçenizde açık olan hizmetleri görün, onaylı ustaya ulaşın, işinizi uygulamadan takip edin.",
   },
   {
     path: "/izmir/konak-elektrik-ustasi",

@@ -9,7 +9,7 @@ import { APP_LINKS } from "@/lib/site";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Hizmet Bölgeleri",
-  description: "Cleanza'nın hizmet verdiği bölgeler: İzmir'de hizmet talebi açılabilir, diğer illerde ilçeler onaylı usta oldukça açılır.",
+  description: "Cleanza'nın hizmet verdiği bölgeler: usta başvurusu 81 ilden alınır, bir ilçede onaylı usta olunca o hizmet orada açılır.",
   path: "/hizmet-bolgeleri",
 });
 
@@ -18,7 +18,7 @@ export default function HizmetBolgeleriPage() {
     <PageShell breadcrumbs={[{ label: "Ana Sayfa", href: "/" }, { label: "Hizmet Bölgeleri" }]}>
       <PageTitle
         title="Hizmet bölgeleri"
-        lead="İzmir'de hizmet talebi açabilirsiniz. Usta başvurusunu 81 ilden alıyoruz."
+        lead="Türkiye genelinde büyüyoruz. Usta başvurusunu 81 ilden alıyoruz."
       />
       <Section title="Bir ilçe nasıl açılır?" id="pilot">
         <p>Bir hizmet, o ilçeyi seçen onaylı bir usta olunca o ilçede açılır. Bu yüzden aynı ilçede elektrik açık, boya kapalı olabilir.</p>

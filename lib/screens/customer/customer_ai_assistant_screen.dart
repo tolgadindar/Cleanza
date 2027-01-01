@@ -194,6 +194,7 @@ class _CustomerAiAssistantScreenState
       return;
     }
     final local = CustomerCategoryIntentResolver.classify(text);
+    final savedCity = ref.read(currentUserModelProvider).value?.city?.trim();
     setState(() {
       _loading = true;
       _error = null;
@@ -203,7 +204,7 @@ class _CustomerAiAssistantScreenState
     try {
       final draft = await _service.createCustomerDraft(
         description: text,
-        city: 'İzmir',
+        city: savedCity == null || savedCity.isEmpty ? null : savedCity,
         testRunId: widget.testRunId,
       );
       if (containsProhibitedAiProjection(draft.draft)) {

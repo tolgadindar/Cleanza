@@ -4,10 +4,10 @@ export const dynamic = "force-static";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Cleanza — İzmir Usta ve Hizmet Platformu",
+    name: "Cleanza — Türkiye Geneli Usta ve Hizmet Platformu",
     short_name: "Cleanza",
     description:
-      "İzmir'de hizmet talebi oluşturun, uygun ustalardan teklif alın ve süreci uygulama üzerinden takip edin.",
+      "Türkiye genelinde büyüyen usta ve hizmet platformu: ilçenizde açık olan hizmetleri görün, onaylı ustaya ulaşın, işinizi uygulamadan takip edin.",
     start_url: "/",
     display: "standalone",
     background_color: "#25332a",

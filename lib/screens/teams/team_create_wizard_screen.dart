@@ -32,8 +32,8 @@ class _TeamCreateWizardScreenState
 
   final _nameCtrl = TextEditingController();
   final _summaryCtrl = TextEditingController();
-  final _cityCtrl = TextEditingController(text: 'İzmir');
-  final _districtCtrl = TextEditingController(text: 'Konak');
+  final _cityCtrl = TextEditingController();
+  final _districtCtrl = TextEditingController();
   final _inviteEmailCtrl = TextEditingController();
   String _inviteRole = TeamMemberRole.member;
   bool _docsAck = false;

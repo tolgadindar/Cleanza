@@ -57,10 +57,10 @@ export default async function PilotLocationPage({ params }: PageProps) {
         <Section title="Hangi işler değerlendiriliyor?" id="kapsam">
           <ul className="list-disc space-y-2 pl-5">{page.jobs.map((job) => <li key={job}>{job}</li>)}</ul>
         </Section>
-        <Section title="Kontrollü pilot nasıl işler?" id="pilot-sureci">
+        <Section title="Nasıl işler?" id="pilot-sureci">
           <ol className="list-decimal space-y-2 pl-5">
             <li>Adresinizi ve iş kapsamını girin.</li>
-            <li>Güncel kategori–ilçe kapasitesi doğrulansın.</li>
+            <li>İlçenizde o işin ustası var mı, görün.</li>
             <li>Uygun ustalardan gelen teklifleri karşılaştırın.</li>
             <li>Mesajlaşma ve iş adımlarını platformda takip edin.</li>
           </ol>
