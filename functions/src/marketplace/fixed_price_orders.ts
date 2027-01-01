@@ -8,7 +8,7 @@
  * No money moves before the usta's yes. `fixedPriceOrders/{jobId}` is server
  * only and holds what the usta is paid; the job carries the customer total.
  * Closed to customers until system_settings/fixedPrices has both `customerOpen`
- * and `orderOpen`. From then on every district opens where an usta who can take
+ * and `orderOpen` (`orderTrialUids` names accounts that may try it before). From then on every district opens where an usta who can take
  * the order has priced it, in any province, also where `market_locations` is
  * still closed; `closedPlaces` and a category closed by hand stay closed.
  */
@@ -70,14 +70,19 @@ const read = async (collection: string, id: string): Promise<Json> =>
   (await db().collection(collection).doc(id).get()).data() ?? {};
 
 /** Where and what this viewer can order from this usta; null while closed. */
-export async function fixedPriceOrderOptions(params: { viewer: Json; user: Json; saved: Json }) {
-  const { viewer, user, saved } = params;
+export async function fixedPriceOrderOptions(params: { viewer: Json; viewerId: string; user: Json; saved: Json }) {
+  const { viewer, viewerId, user, saved } = params;
   const settings = await read('system_settings', 'fixedPrices');
   const prices = numbers(saved.prices);
   const jobIds = fixedPriceJobsFor(user).map((job) => job.id).filter((id) => prices[id] !== undefined);
   const viewerIsTest = viewer.isTestAccount === true;
   if (viewerIsTest !== (user.isTestAccount === true) || isStalePrice(timeMs(saved.confirmedAt), Date.now())) return null;
-  const districts = openOrderDistricts(settings, viewerIsTest, productCity(saved.city), Object.keys(numbers(saved.fees)));
+  const districts = openOrderDistricts(
+    settings,
+    { id: viewerId, isTest: viewerIsTest },
+    productCity(saved.city),
+    Object.keys(numbers(saved.fees)),
+  );
   return orderOptions({ districts, jobIds });
 }
 
@@ -99,7 +104,7 @@ async function quoteOrder(params: {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(providerId)) throw new HttpsError('invalid-argument', 'Usta bilgisi gerekli.');
   const items = normalizeOrderItems(params.items);
   const [usta, saved] = await Promise.all([read('users', providerId), read('providerFixedPrices', providerId)]);
-  const options = await fixedPriceOrderOptions({ viewer: customer, user: usta, saved });
+  const options = await fixedPriceOrderOptions({ viewer: customer, viewerId: customerId, user: usta, saved });
   if (!options) throw new HttpsError('failed-precondition', 'Hazır fiyattan sipariş henüz açık değil.');
   // District names repeat across provinces: the price counts only in its own.
   const city = productCity(saved.city);

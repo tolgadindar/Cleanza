@@ -21,7 +21,7 @@ exports.runFixedPriceOrderExpiry = runFixedPriceOrderExpiry;
  * No money moves before the usta's yes. `fixedPriceOrders/{jobId}` is server
  * only and holds what the usta is paid; the job carries the customer total.
  * Closed to customers until system_settings/fixedPrices has both `customerOpen`
- * and `orderOpen`. From then on every district opens where an usta who can take
+ * and `orderOpen` (`orderTrialUids` names accounts that may try it before). From then on every district opens where an usta who can take
  * the order has priced it, in any province, also where `market_locations` is
  * still closed; `closedPlaces` and a category closed by hand stay closed.
  */
@@ -59,14 +59,14 @@ const numbers = (raw) => Object.fromEntries(Object.entries((raw ?? {})).filter((
 const read = async (collection, id) => (await db().collection(collection).doc(id).get()).data() ?? {};
 /** Where and what this viewer can order from this usta; null while closed. */
 async function fixedPriceOrderOptions(params) {
-    const { viewer, user, saved } = params;
+    const { viewer, viewerId, user, saved } = params;
     const settings = await read('system_settings', 'fixedPrices');
     const prices = numbers(saved.prices);
     const jobIds = (0, fixed_price_core_1.fixedPriceJobsFor)(user).map((job) => job.id).filter((id) => prices[id] !== undefined);
     const viewerIsTest = viewer.isTestAccount === true;
     if (viewerIsTest !== (user.isTestAccount === true) || (0, fixed_price_core_1.isStalePrice)((0, fixed_price_core_1.timeMs)(saved.confirmedAt), Date.now()))
         return null;
-    const districts = (0, fixed_price_order_core_1.openOrderDistricts)(settings, viewerIsTest, (0, product_order_core_1.productCity)(saved.city), Object.keys(numbers(saved.fees)));
+    const districts = (0, fixed_price_order_core_1.openOrderDistricts)(settings, { id: viewerId, isTest: viewerIsTest }, (0, product_order_core_1.productCity)(saved.city), Object.keys(numbers(saved.fees)));
     return (0, fixed_price_order_core_1.orderOptions)({ districts, jobIds });
 }
 /** Checks everything that can stop an order, then prices it from the usta's saved list. */
@@ -76,7 +76,7 @@ async function quoteOrder(params) {
         throw new https_1.HttpsError('invalid-argument', 'Usta bilgisi gerekli.');
     const items = (0, fixed_price_order_core_1.normalizeOrderItems)(params.items);
     const [usta, saved] = await Promise.all([read('users', providerId), read('providerFixedPrices', providerId)]);
-    const options = await fixedPriceOrderOptions({ viewer: customer, user: usta, saved });
+    const options = await fixedPriceOrderOptions({ viewer: customer, viewerId: customerId, user: usta, saved });
     if (!options)
         throw new https_1.HttpsError('failed-precondition', 'Hazır fiyattan sipariş henüz açık değil.');
     // District names repeat across provinces: the price counts only in its own.

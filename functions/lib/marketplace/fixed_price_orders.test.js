@@ -238,6 +238,22 @@ const HOUR = 60 * 60 * 1000;
         strict_1.default.equal(await districts(), null);
         strict_1.default.ok(!store.has('jobs/is1'));
     });
+    (0, node_test_1.it)('lets a named trial account order while ordering is closed to everyone else', async () => {
+        const look = (uid) => getFixedPriceComparisonHandler(as(uid, { jobId: 'raf', city: 'İzmir', district: 'Bornova' }));
+        store.set('system_settings/fixedPrices', { customerOpen: true, orderTrialUids: ['musteri', ''] });
+        for (const other of ['baska', null]) {
+            await strict_1.default.rejects(quote(other), /henüz açık değil/);
+            strict_1.default.equal((await getPublicProviderProfileHandler(as(other, { providerId: 'usta1' }))).order, null);
+            strict_1.default.equal((await look(other)).ordering, false);
+        }
+        store.set('users/baska', { ...store.get('users/musteri') });
+        await strict_1.default.rejects(place({}, {}, 'baska'), /henüz açık değil/);
+        strict_1.default.equal((await look('musteri')).offers[0].canOrder, true);
+        await place();
+        strict_1.default.equal(order().status, 'waiting');
+        store.set('system_settings/fixedPrices', { orderTrialUids: ['musteri'] });
+        await strict_1.default.rejects(quote('musteri'), /henüz açık değil/, 'the list itself must be open');
+    });
     (0, node_test_1.it)('works in any province, and a district of the same name elsewhere is another place', async () => {
         store.set('users/usta1', { ...store.get('users/usta1'), city: 'Artvin' });
         store.set('providerFixedPrices/usta1', { ...store.get('providerFixedPrices/usta1'), city: 'Artvin', fees: { Merkez: 250, Kemalpaşa: 250 } });

@@ -4,6 +4,10 @@ import { callIyzico, createIyzicoClient } from './iyzico_client';
 import { assertIyzicoConfigured, assertIyzicoEnvironmentForRecord, IYZICO_API_KEY, IYZICO_SECRET_KEY, readIyzicoConfig } from './iyzico_config';
 import { assertReversalAllowed, minorToMoney } from './phase12_domain';
 import { isCancelledJobStatus } from '../marketplace/job_cancelled_statuses';
+import { releaseCustomerActiveFlow } from '../marketplace/customer_active_flow';
+import { isOpenCustomerJobStatus } from '../marketplace/customer_open_jobs_policy';
+import { assertStaffPermission, loadStaffContext } from '../admin/staff_permissions';
+import { createNotificationForUser } from '../notifications/notification_engine';
 import { assertLiveFinanceOwnership, assertPrivateFinanceIsolation } from './provider_finance_private';
 
 const db = () => admin.firestore();
@@ -125,6 +129,87 @@ export async function systemRefundIyzicoPayment(
     return executeIyzicoReversal({id, ref, payment: fresh, operation: 'refund', reason});
   }
 }
+
+/**
+ * Staff: cancel a paid service job and give the customer everything back. The
+ * job is cancelled first, so it cannot be closed and paid out meanwhile; when
+ * iyzico fails, calling again only repeats the refund. Money that already went
+ * to the usta is never touched here. Product orders have their own way
+ * (cancelProductOrder).
+ */
+export async function adminRefundJobPaymentHandler(request: CallableRequest<{ jobId?: string; reason?: string }>) {
+  const ctx = await loadStaffContext(request);
+  assertStaffPermission(ctx, 'refunds.approve');
+  const jobId = String(request.data?.jobId ?? '').trim();
+  const reason = String(request.data?.reason ?? '').trim().slice(0, 500);
+  if (!jobId || jobId.includes('/')) throw new HttpsError('invalid-argument', 'İş bilgisi gerekli.');
+  if (!reason) throw new HttpsError('invalid-argument', 'İade nedenini yazın.');
+
+  const jobRef = db().collection('jobs').doc(jobId);
+  const paymentsOfJob = db().collection('payments').where('jobId', '==', jobId);
+  const now = admin.firestore.FieldValue.serverTimestamp();
+  const { job, held } = await db().runTransaction(async (tx) => {
+    const [jobSnap, payments] = await Promise.all([tx.get(jobRef), tx.get(paymentsOfJob)]);
+    if (!jobSnap.exists) throw new HttpsError('not-found', 'İş bulunamadı.');
+    const data = jobSnap.data() ?? {};
+    if (String(data.jobKind ?? '') === 'product_install') {
+      throw new HttpsError('failed-precondition', 'Ürün siparişi iadesi sipariş iptali üzerinden yapılır.');
+    }
+    const states = payments.docs.map((doc) => String(doc.data().state ?? ''));
+    if (states.some((state) => ['release_pending', 'release_failed', 'provider_release_approved', 'refund_pending'].includes(state))) {
+      throw new HttpsError('failed-precondition', 'Bu işin parası ustaya gönderilmiş ya da işlemde. İadeyi iyzico panelinden kontrol edin.');
+    }
+    const ids = payments.docs.filter((doc) => doc.data().state === 'paid_held').map((doc) => doc.id);
+    if (!ids.length) throw new HttpsError('failed-precondition', 'Bu işte iade edilecek ödeme yok.');
+    if (!isCancelledJobStatus(data.status)) {
+      if (!isOpenCustomerJobStatus(data.status)) {
+        throw new HttpsError('failed-precondition', 'Tamamlanmış iş buradan iade edilemez.');
+      }
+      tx.update(jobRef, {
+        status: 'cancelled',
+        offerStatus: 'closed',
+        previousStatus: data.status ?? null,
+        cancelledAt: now,
+        cancelledBy: ctx.staffId,
+        cancellationSource: 'staff_refund',
+        cancelReason: reason,
+        lastStatusAt: now,
+        updatedAt: now,
+      });
+    }
+    return { job: data, held: ids };
+  });
+
+  for (const id of held) await systemRefundIyzicoPayment(id, `staff_refund: ${reason}`);
+  await jobRef.update({ paymentState: 'refunded', paymentStage: 'refunded', updatedAt: now });
+  await db().collection('adminAuditEvents').add({
+    actorUid: ctx.staffId, action: 'service_job_refunded', targetType: 'job', targetId: jobId,
+    paymentIntentIds: held, reason, serverTimestamp: now,
+  });
+  const customerId = String(job.customerId ?? '');
+  // The money is back already: a failure below must not read as a failed refund.
+  await Promise.allSettled([
+    releaseCustomerActiveFlow(customerId, { onlyIfJobId: jobId }),
+    createNotificationForUser(
+      customerId,
+      'paymentStatus',
+      {
+        title: 'Ödemeniz iade edildi',
+        body: 'İşiniz iptal edildi ve ödemenizin tamamı iade edildi. Tutarın kartınıza yansıma süresi bankanıza bağlıdır.',
+        emailSubject: 'Cleanza | Ödemeniz iade edildi',
+        relatedJobId: jobId,
+        actionRoute: '/job_detail',
+      },
+      { notificationId: `${jobId}_staff_refund_customer`, channelAllowlist: ['inApp', 'email'] },
+    ),
+  ]);
+  return { ok: true as const, refunded: held.length };
+}
+
+export const adminRefundJobPayment = onCall(
+  {secrets: [IYZICO_API_KEY, IYZICO_SECRET_KEY], enforceAppCheck: true},
+  adminRefundJobPaymentHandler,
+);
 
 export const reverseIyzicoPayment = onCall(
   {secrets: [IYZICO_API_KEY, IYZICO_SECRET_KEY], enforceAppCheck: true},

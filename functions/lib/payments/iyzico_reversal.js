@@ -33,15 +33,20 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.reverseIyzicoPayment = void 0;
+exports.reverseIyzicoPayment = exports.adminRefundJobPayment = void 0;
 exports.reverseIyzicoPaymentHandler = reverseIyzicoPaymentHandler;
 exports.systemRefundIyzicoPayment = systemRefundIyzicoPayment;
+exports.adminRefundJobPaymentHandler = adminRefundJobPaymentHandler;
 const admin = __importStar(require("firebase-admin"));
 const https_1 = require("firebase-functions/v2/https");
 const iyzico_client_1 = require("./iyzico_client");
 const iyzico_config_1 = require("./iyzico_config");
 const phase12_domain_1 = require("./phase12_domain");
 const job_cancelled_statuses_1 = require("../marketplace/job_cancelled_statuses");
+const customer_active_flow_1 = require("../marketplace/customer_active_flow");
+const customer_open_jobs_policy_1 = require("../marketplace/customer_open_jobs_policy");
+const staff_permissions_1 = require("../admin/staff_permissions");
+const notification_engine_1 = require("../notifications/notification_engine");
 const provider_finance_private_1 = require("./provider_finance_private");
 const db = () => admin.firestore();
 /**
@@ -155,4 +160,78 @@ async function systemRefundIyzicoPayment(paymentIntentId, reason) {
         return executeIyzicoReversal({ id, ref, payment: fresh, operation: 'refund', reason });
     }
 }
+/**
+ * Staff: cancel a paid service job and give the customer everything back. The
+ * job is cancelled first, so it cannot be closed and paid out meanwhile; when
+ * iyzico fails, calling again only repeats the refund. Money that already went
+ * to the usta is never touched here. Product orders have their own way
+ * (cancelProductOrder).
+ */
+async function adminRefundJobPaymentHandler(request) {
+    const ctx = await (0, staff_permissions_1.loadStaffContext)(request);
+    (0, staff_permissions_1.assertStaffPermission)(ctx, 'refunds.approve');
+    const jobId = String(request.data?.jobId ?? '').trim();
+    const reason = String(request.data?.reason ?? '').trim().slice(0, 500);
+    if (!jobId || jobId.includes('/'))
+        throw new https_1.HttpsError('invalid-argument', 'İş bilgisi gerekli.');
+    if (!reason)
+        throw new https_1.HttpsError('invalid-argument', 'İade nedenini yazın.');
+    const jobRef = db().collection('jobs').doc(jobId);
+    const paymentsOfJob = db().collection('payments').where('jobId', '==', jobId);
+    const now = admin.firestore.FieldValue.serverTimestamp();
+    const { job, held } = await db().runTransaction(async (tx) => {
+        const [jobSnap, payments] = await Promise.all([tx.get(jobRef), tx.get(paymentsOfJob)]);
+        if (!jobSnap.exists)
+            throw new https_1.HttpsError('not-found', 'İş bulunamadı.');
+        const data = jobSnap.data() ?? {};
+        if (String(data.jobKind ?? '') === 'product_install') {
+            throw new https_1.HttpsError('failed-precondition', 'Ürün siparişi iadesi sipariş iptali üzerinden yapılır.');
+        }
+        const states = payments.docs.map((doc) => String(doc.data().state ?? ''));
+        if (states.some((state) => ['release_pending', 'release_failed', 'provider_release_approved', 'refund_pending'].includes(state))) {
+            throw new https_1.HttpsError('failed-precondition', 'Bu işin parası ustaya gönderilmiş ya da işlemde. İadeyi iyzico panelinden kontrol edin.');
+        }
+        const ids = payments.docs.filter((doc) => doc.data().state === 'paid_held').map((doc) => doc.id);
+        if (!ids.length)
+            throw new https_1.HttpsError('failed-precondition', 'Bu işte iade edilecek ödeme yok.');
+        if (!(0, job_cancelled_statuses_1.isCancelledJobStatus)(data.status)) {
+            if (!(0, customer_open_jobs_policy_1.isOpenCustomerJobStatus)(data.status)) {
+                throw new https_1.HttpsError('failed-precondition', 'Tamamlanmış iş buradan iade edilemez.');
+            }
+            tx.update(jobRef, {
+                status: 'cancelled',
+                offerStatus: 'closed',
+                previousStatus: data.status ?? null,
+                cancelledAt: now,
+                cancelledBy: ctx.staffId,
+                cancellationSource: 'staff_refund',
+                cancelReason: reason,
+                lastStatusAt: now,
+                updatedAt: now,
+            });
+        }
+        return { job: data, held: ids };
+    });
+    for (const id of held)
+        await systemRefundIyzicoPayment(id, `staff_refund: ${reason}`);
+    await jobRef.update({ paymentState: 'refunded', paymentStage: 'refunded', updatedAt: now });
+    await db().collection('adminAuditEvents').add({
+        actorUid: ctx.staffId, action: 'service_job_refunded', targetType: 'job', targetId: jobId,
+        paymentIntentIds: held, reason, serverTimestamp: now,
+    });
+    const customerId = String(job.customerId ?? '');
+    // The money is back already: a failure below must not read as a failed refund.
+    await Promise.allSettled([
+        (0, customer_active_flow_1.releaseCustomerActiveFlow)(customerId, { onlyIfJobId: jobId }),
+        (0, notification_engine_1.createNotificationForUser)(customerId, 'paymentStatus', {
+            title: 'Ödemeniz iade edildi',
+            body: 'İşiniz iptal edildi ve ödemenizin tamamı iade edildi. Tutarın kartınıza yansıma süresi bankanıza bağlıdır.',
+            emailSubject: 'Cleanza | Ödemeniz iade edildi',
+            relatedJobId: jobId,
+            actionRoute: '/job_detail',
+        }, { notificationId: `${jobId}_staff_refund_customer`, channelAllowlist: ['inApp', 'email'] }),
+    ]);
+    return { ok: true, refunded: held.length };
+}
+exports.adminRefundJobPayment = (0, https_1.onCall)({ secrets: [iyzico_config_1.IYZICO_API_KEY, iyzico_config_1.IYZICO_SECRET_KEY], enforceAppCheck: true }, adminRefundJobPaymentHandler);
 exports.reverseIyzicoPayment = (0, https_1.onCall)({ secrets: [iyzico_config_1.IYZICO_API_KEY, iyzico_config_1.IYZICO_SECRET_KEY], enforceAppCheck: true }, reverseIyzicoPaymentHandler);
