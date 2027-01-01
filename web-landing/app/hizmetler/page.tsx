@@ -38,7 +38,7 @@ export default function HizmetlerPage() {
       <JsonLd data={serviceJsonLd} />
       <PageTitle
         title="Hizmet kategorileri"
-        lead="Aşağıdaki kategoriler Cleanza uygulamasında talep oluşturabileceğiniz hizmet alanlarıdır. Uygunluk konum ve pilot kapsama göre değişebilir."
+        lead="Aşağıdaki kategoriler Cleanza uygulamasında talep oluşturabileceğiniz hizmet alanlarıdır. Uygunluk ilçeye göre değişir."
       />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {SERVICE_CATEGORIES.map((cat) => {
@@ -67,7 +67,7 @@ export default function HizmetlerPage() {
                     Kapsam ve hazırlık bilgileri →
                   </Link>
                 ) : (
-                  <p className="mt-3 text-sm font-semibold text-[var(--accent)]">Kademeli pilot kapsamı · Uygunluk uygulamada kontrol edilir</p>
+                  <p className="mt-3 text-sm font-semibold text-[var(--accent)]">Uygunluk ilçeye göre değişir, uygulamada kontrol edilir</p>
                 )}
               </div>
             </article>

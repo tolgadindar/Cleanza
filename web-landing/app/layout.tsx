@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "İzmir Usta ve Hizmet Platformu | Cleanza",
     description:
-      "İzmir'de kontrollü pilot kapsamında hizmet talebi oluşturun, uygun ustalardan teklif alın.",
+      "İzmir'de hizmet talebi oluşturun, uygun ustalardan teklif alın.",
     url: SITE_URL,
     siteName: "Cleanza",
     locale: "tr_TR",
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "İzmir Usta ve Hizmet Platformu | Cleanza",
-    description: "İzmir'de kontrollü pilot hizmet talebi ve teklif platformu.",
+    description: "İzmir'de hizmet talebi ve teklif platformu.",
     images: ["/og-image.png"],
   },
   robots: { index: true, follow: true },

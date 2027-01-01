@@ -82,7 +82,7 @@ export default function UstalarIcinPage() {
           <li>İş kanıtları ve tamamlama adımlarını eksiksiz yürütmek</li>
         </ul>
         <p className="text-sm text-white/70">
-          Cleanza tüm başvuruları onaylamaz; pilot kapsam ve kategori ihtiyacına göre değerlendirme yapılır.
+          Cleanza tüm başvuruları onaylamaz; başvuru belge, kategori ve ilçeye göre değerlendirilir.
         </p>
         <CtaButton href={APP_LINKS.providerEntry} variant="secondary" trackingRole="provider">
           Web Üzerinden Başvur

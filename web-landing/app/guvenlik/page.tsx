@@ -21,7 +21,7 @@ export default function GuvenlikPage() {
         <Section title="Doğrulanmış usta başvurusu" id="onboarding">
           <p>
             Ustalar başvuru, belge inceleme ve uygunluk kontrollerinden geçer. Onay kriterleri kategori
-            ve pilot kapsama göre değişebilir.
+            ve ilçeye göre değişebilir.
           </p>
         </Section>
         <Section title="Platform mesajlaşması" id="messaging">

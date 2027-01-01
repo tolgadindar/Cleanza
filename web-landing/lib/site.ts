@@ -71,12 +71,12 @@ export const PUBLIC_ROUTES: { path: string; title: string; description: string }
   {
     path: "/izmir/konak-elektrik-ustasi",
     title: "Konak Elektrik Ustası",
-    description: "İzmir Konak'ta elektrik arızası, priz, aydınlatma ve tesisat işleri için kontrollü pilot talebi oluşturun.",
+    description: "İzmir Konak'ta elektrik arızası, priz, aydınlatma ve tesisat işleri için talep oluşturun.",
   },
   {
     path: "/izmir/konak-tadilat-ustasi",
     title: "Konak Tadilat Ustası",
-    description: "İzmir Konak'ta küçük tadilat ve ev onarım işleri için kontrollü pilot talebi oluşturun.",
+    description: "İzmir Konak'ta küçük tadilat ve ev onarım işleri için talep oluşturun.",
   },
   {
     path: "/hizmetler",
@@ -117,7 +117,7 @@ export const PUBLIC_ROUTES: { path: string; title: string; description: string }
   {
     path: "/hizmet-bolgeleri",
     title: "Hizmet Bölgeleri",
-    description: "Cleanza pilot hizmet alanları ve kapsam bilgisi.",
+    description: "Hizmet verilen bölgeler ve bir ilçenin nasıl açıldığı.",
   },
   {
     path: "/sss",

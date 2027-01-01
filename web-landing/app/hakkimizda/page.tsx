@@ -25,9 +25,9 @@ export default function HakkimizdaPage() {
       </section>
 
       <section>
-        <h2 className="text-xl font-semibold text-white">Pilot kapsam</h2>
+        <h2 className="text-xl font-semibold text-white">Hizmet bölgeleri</h2>
         <p className="mt-3 text-white/85">
-          Şu anda <strong>{PILOT_CITY} pilot</strong> aşamasındayız. {PILOT_DISCLAIMER}
+          <strong>{PILOT_CITY}</strong>&apos;de hizmet talebi açılabilir. Diğer illerde ilçeler, onaylı usta oldukça açılır. {PILOT_DISCLAIMER}
         </p>
       </section>
 
