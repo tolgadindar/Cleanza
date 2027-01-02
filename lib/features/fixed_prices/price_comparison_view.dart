@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/errors/safe_user_error.dart';
+import '../../core/marketplace/usta_tier.dart';
 import '../../core/theme/app_theme.dart';
 import '../../widgets/common/use_my_location_button.dart';
 import '../auth/controller/auth_provider.dart';
@@ -347,6 +348,7 @@ class _PriceComparisonViewState extends ConsumerState<PriceComparisonView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(offer.name, style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700)),
+                  UstaTierBadge(offer.tier),
                   ProviderReviewSummary(providerId: offer.providerId),
                   if (ordering && !offer.canOrder) mutedText('Şu an sipariş alamıyor'),
                 ],

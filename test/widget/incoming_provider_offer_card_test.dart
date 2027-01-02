@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:cleanza/core/marketplace/usta_tier.dart';
 import 'package:cleanza/core/theme/app_theme.dart';
 import 'package:cleanza/features/auth/controller/firestore_provider.dart';
 import 'package:cleanza/models/user_model.dart';
@@ -28,6 +29,17 @@ UserModel _sampleProvider() {
 }
 
 void main() {
+  testWidgets('the badge shows the earned tier only', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Column(children: [for (final id in [null, 'usta', 'rozetli', 'cleanza_ustasi']) UstaTierBadge(UstaTier.fromId(id))]),
+      ),
+    );
+    expect(find.byType(Text), findsNWidgets(2));
+    expect(find.text('Rozetli Usta'), findsOneWidget);
+    expect(find.text('Cleanza Ustası'), findsOneWidget);
+  });
+
   testWidgets('incoming offer card shows only customer total', (tester) async {
     await tester.pumpWidget(
       ProviderScope(

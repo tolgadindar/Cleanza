@@ -22,7 +22,7 @@ import { isCompleteFinanceProfile } from '../payments/provider_finance_private';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 import { canonicalCategoryKey } from './category_id_registry';
 import { requiresDiscoveryForJob } from './discovery_rules';
-import { PricedCoverage, pricedCoverage, timeMs } from './fixed_price_core';
+import { livePrices, PricedCoverage, pricedCoverage, timeMs } from './fixed_price_core';
 import { withoutClosedPlaces } from './fixed_price_places';
 import {
   getProviderServiceAreas,
@@ -131,7 +131,7 @@ const amounts = (raw: unknown): Record<string, number> =>
 /** `pricedCoverage` of a stored price list, in today's district names and without the places staff closed. */
 export function openedByPrices(user: Json, saved: Json | undefined, settings: Json, nowMs: number): PricedCoverage | null {
   if (!saved) return null;
-  const list = { city: saved.city, prices: amounts(saved.prices), fees: amounts(saved.fees), confirmedAtMs: timeMs(saved.confirmedAt) };
+  const list = { city: saved.city, prices: livePrices(user, saved), fees: amounts(saved.fees), confirmedAtMs: timeMs(saved.confirmedAt) };
   const priced = pricedCoverage(user, list, nowMs);
   if (!priced) return null;
   const districts = priced.districts.map((name) => canonicalDistrict(priced.city, name) ?? name);

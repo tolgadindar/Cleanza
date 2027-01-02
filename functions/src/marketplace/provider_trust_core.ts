@@ -393,15 +393,15 @@ export function customerTrustBadges(profile: {
   identityVerified?: boolean;
   academyCompletionRate?: number;
   completedJobCount?: number;
-  operationalLevel?: string;
+  ustaTier?: string;
 }): string[] {
   const badges: string[] = [];
   if (profile.identityVerified === true) badges.push('Kimliği doğrulandı');
   if (profile.documentsValid === true) badges.push('Belgeleri kontrol edildi');
   if ((profile.academyCompletionRate ?? 0) >= 0.99) badges.push('Cleanza eğitimini tamamladı');
-  if (profile.operationalLevel === 'kademe_2' || profile.operationalLevel === 'kademe_3') {
-    badges.push('Rozetli Usta');
-  }
+  // The badge itself is earned by finished jobs: usta_tier_core.ts.
+  if (profile.ustaTier === 'rozetli') badges.push('Rozetli Usta');
+  if (profile.ustaTier === 'cleanza_ustasi') badges.push('Cleanza Ustası');
   const count = Number(profile.customerRatingCount ?? 0);
   const avg = Number(profile.customerRatingAverage ?? 0);
   if (count >= 5 && avg >= 4.5) badges.push('Yüksek müşteri memnuniyeti');

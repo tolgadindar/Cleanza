@@ -15,7 +15,7 @@ import '../widgets/common/media_source_sheet.dart';
 import '../widgets/provider/privacy_assurance_card.dart';
 import '../widgets/shell/cleanza_workspace_app_bar.dart';
 
-/// Ustanın teklif verebilmek (genel belgeler) ve Rozetli Usta olabilmek
+/// Ustanın teklif verebilmek (genel belgeler) ve belge isteyen işler
 /// (kategoriye özel belgeler) için gerçek dosya yüklediği profil ekranı.
 /// Belgeler kabul/reddedilmesi Cleanza ekibi tarafından manuel yapılır —
 /// bu ekran sadece yükleme + durum gösterimidir, otomatik bir onay/engelleme
@@ -89,7 +89,7 @@ class _ProviderDocumentsScreenState
       if (mounted) {
         showThemedSnackBar(
           context,
-          'Rozetli Usta başvurunuz gönderildi.',
+          'Belge incelemesi için başvurunuz gönderildi.',
           type: FeedbackType.success,
         );
       }
@@ -240,8 +240,8 @@ class _ProviderDocumentsScreenState
                 const PrivacyAssuranceCard(),
                 SizedBox(height: 14.h),
                 Text(
-                  'Teklif verebilmek için genel belgelerinizi, Rozetli Usta '
-                  'olabilmek için de kategoriye özel belgelerinizi buradan '
+                  'Teklif verebilmek için genel belgelerinizi, belge '
+                  'isteyen işler için de kategoriye özel belgelerinizi buradan '
                   'yükleyebilirsiniz. Belgeler Cleanza ekibi tarafından '
                   'incelenir.',
                   style: TextStyle(
@@ -274,7 +274,7 @@ class _ProviderDocumentsScreenState
                 if (categoryConfigs.isNotEmpty) ...[
                   SizedBox(height: 24.h),
                   Text(
-                    'Kategoriye Özel Belgeler (Rozetli Usta)',
+                    'Kategoriye Özel Belgeler',
                     style: TextStyle(
                       color: AppTheme.textCream,
                       fontWeight: FontWeight.w700,
@@ -295,7 +295,7 @@ class _ProviderDocumentsScreenState
                             ),
                             SizedBox(width: 6.w),
                             Text(
-                              '${config.serviceName} — Rozetli',
+                              '${config.serviceName}: belgeler onaylı',
                               style: TextStyle(
                                 color: AppTheme.textCream,
                                 fontWeight: FontWeight.w600,
@@ -326,7 +326,7 @@ class _ProviderDocumentsScreenState
                                   config.serviceId,
                                   null,
                                 ),
-                          child: const Text('Rozetli Usta Başvurusu Gönder'),
+                          child: const Text('Belge İncelemesi İste'),
                         ),
                       ),
                     ],

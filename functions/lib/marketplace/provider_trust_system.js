@@ -349,7 +349,7 @@ async function getAdminProviderQualityDetailHandler(request) {
             identityVerified: provider.identityVerified === true,
             academyCompletionRate: Number(profile.academyCompletionRate ?? 0),
             completedJobCount: Number(profile.completedJobCount ?? 0),
-            operationalLevel: text(profile.operationalLevel),
+            ustaTier: text(provider.ustaTier),
         }),
     };
 }
@@ -508,7 +508,7 @@ async function getCustomerProviderTrustBadgesHandler(request) {
         identityVerified: provider.identityVerified === true,
         academyCompletionRate: Number(profile.academyCompletionRate ?? 0),
         completedJobCount: Number(profile.completedJobCount ?? 0),
-        operationalLevel: text(profile.operationalLevel),
+        ustaTier: text(provider.ustaTier),
     });
     return { badges, bounded: true };
 }

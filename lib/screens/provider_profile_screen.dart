@@ -480,7 +480,7 @@ class ProviderProfileScreen extends ConsumerWidget {
               context,
               icon: Icons.badge_outlined,
               title: "Belgelerim",
-              subtitle: "Teklif ve Rozetli Usta için belgelerinizi yükleyin",
+              subtitle: "Teklif verebilmek için belgelerinizi yükleyin",
               color: AppTheme.textCream,
               destination: const ProviderDocumentsScreen(),
             ),

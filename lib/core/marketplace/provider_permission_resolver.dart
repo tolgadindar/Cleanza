@@ -2,6 +2,7 @@ import '../../models/job_card.dart';
 import '../../models/user_model.dart';
 import '../roles/cleanza_roles.dart';
 import 'job_visibility_service.dart';
+import 'usta_tier.dart';
 
 /// Central provider tier and permission checks for marketplace UI.
 class ProviderPermissionResolver {
@@ -51,10 +52,13 @@ class ProviderPermissionResolver {
     if (provider.shouldShowProviderPendingScreen) return 'İncelemede';
     if (provider.providerStatus == 'rejected') return 'Reddedildi';
 
+    // "Rozetli" is only ever the earned tier, never a staff-set right.
+    final badge = UstaTier.fromId(provider.ustaTier).badge;
     if (canHandleEmergency(provider) ||
         provider.resolvedProviderRoleKey == CleanzaRoles.providerBadgedEmergency) {
-      return 'Rozetli Usta · Acil Müdahale Yetkili';
+      return '${badge ?? 'Onaylı Usta'} · Acil Müdahale Yetkili';
     }
-    return provider.providerRoleBadgeLabel;
+    if (badge != null) return badge;
+    return isBadged(provider) && !canProposeDiscovery(provider) ? 'Onaylı Usta' : provider.providerRoleBadgeLabel;
   }
 }

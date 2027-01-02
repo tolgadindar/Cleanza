@@ -13,9 +13,14 @@
  * Never reuse or rename an id: ustas' saved prices are keyed by it. When a
  * scope changes in a way that changes the price, give the job a new id.
  */
+/** basit: small and quick; orta: needs more skill, time or care; genis: a whole home. */
+export type PriceScope = 'basit' | 'orta' | 'genis';
+
 export type FixedPriceJob = {
   id: string;
   serviceId: string;
+  /** Which usta tier may price it (usta_tier_core.ts). */
+  scope: PriceScope;
   title: string;
   includes: string;
   excludes: string;
@@ -24,7 +29,7 @@ export type FixedPriceJob = {
   askAbove: number;
 };
 
-type ScopedJob = Omit<FixedPriceJob, 'serviceId'>;
+type ScopedJob = Omit<FixedPriceJob, 'serviceId' | 'scope'>;
 
 const job = (
   id: string,
@@ -242,6 +247,31 @@ const JOBS_BY_SERVICE: Record<string, readonly ScopedJob[]> = {
   ],
 };
 
+/**
+ * Jobs that are not `basit` (owner decision 2 Jan 2027). Every service keeps
+ * simple jobs: a new usta of any trade needs something to start with.
+ */
+export const MEDIUM_JOBS: readonly string[] = [
+  'bos_ev_temizligi_1_1', 'bos_ev_temizligi_2_1', 'bos_ev_temizligi_3_1',
+  'klozet_degisimi', 'lavabo_degisimi', 'eviye_degisimi', 'termosifon', 'makineli_gider_acma', 'su_kacagi_tespiti',
+  'radyator_vanasi',
+  'ray_spot', 'vantilatorlu_avize', 'diafon', 'banyo_aspiratoru',
+  'boya_1_1_iscilik', 'boya_1_1_malzemeli', 'boya_2_1_iscilik', 'boya_2_1_malzemeli', 'duvar_kagidi',
+  'tv_askisi_buyuk', 'gardirop_buyuk', 'gardirop_surgulu', 'dusakabin', 'ankastre_firin', 'davlumbaz',
+  'derz_yenileme', 'laminat_oda',
+  'salon_klima_bakim', 'petek_temizligi_6', 'petek_temizligi_10',
+  'cim_bicme_500', 'bahce_temizligi_250', 'agac_budama',
+  'ispanyolet',
+  'gomme_kilit',
+  'aritma_kurulum',
+];
+export const LARGE_JOBS: readonly string[] = [
+  'boya_3_1_iscilik', 'boya_3_1_malzemeli', 'boya_4_1_iscilik', 'boya_4_1_malzemeli',
+];
+
+const scopeOf = (id: string): PriceScope =>
+  LARGE_JOBS.includes(id) ? 'genis' : MEDIUM_JOBS.includes(id) ? 'orta' : 'basit';
+
 export const FIXED_PRICE_JOBS: readonly FixedPriceJob[] = Object.entries(JOBS_BY_SERVICE).flatMap(
-  ([serviceId, jobs]) => jobs.map((scoped) => ({ ...scoped, serviceId })),
+  ([serviceId, jobs]) => jobs.map((scoped) => ({ ...scoped, serviceId, scope: scopeOf(scoped.id) })),
 );

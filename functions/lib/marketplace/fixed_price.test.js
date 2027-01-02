@@ -206,6 +206,31 @@ const save = (extra = {}, uid = 'usta1') => setMyFixedPricesHandler(call(uid, {
         const later = await getMyFixedPricesHandler(call('usta1'));
         node_assert_1.strict.deepEqual([later.prices, later.fees], [{ sifon: 500 }, {}]);
     });
+    (0, node_test_1.it)('opens medium jobs with the badge; a medium price from before tiers stays', async () => {
+        const termosifon = { prices: { klozet_kapagi: 400, termosifon: 900 } };
+        await node_assert_1.strict.rejects(save(termosifon), /Elektrikli termosifon montajı: .*Rozetli Usta kademesinde açılır/);
+        const first = await getMyFixedPricesHandler(call('usta1'));
+        const shown = (mine) => mine.services.flatMap((s) => s.jobs).some((j) => j.id === 'termosifon');
+        node_assert_1.strict.equal(shown(first), false);
+        node_assert_1.strict.equal(first.tier.label, 'Usta');
+        node_assert_1.strict.ok(first.tier.locked[0].jobs.includes('Elektrikli termosifon montajı'));
+        // Saved before tiers existed: no keptJobIds on the record. Dropping the price gives the right up.
+        store.set('providerFixedPrices/usta1', { city: 'İzmir', prices: { termosifon: 800 }, fees: {}, termsVersion: fixed_price_core_1.FIXED_PRICE_TERMS_VERSION });
+        node_assert_1.strict.equal(shown(await getMyFixedPricesHandler(call('usta1'))), true);
+        node_assert_1.strict.equal((await save(termosifon)).ok, true);
+        await save();
+        await node_assert_1.strict.rejects(save(termosifon), /kademesinde açılır/);
+    });
+    (0, node_test_1.it)('takes medium prices off sale when the badge is lost', async () => {
+        store.set('system_settings/fixedPrices', { customerOpen: true });
+        store.set('users/usta1', { ...plumber, ustaTier: 'rozetli' });
+        await save({ prices: { klozet_kapagi: 400, termosifon: 900 } });
+        const look = () => getPublicProviderProfileHandler(call(null, { providerId: 'usta1' }));
+        const open = await look();
+        node_assert_1.strict.deepEqual([open.tier, Object.keys(open.totals.Bornova).sort()], ['rozetli', ['klozet_kapagi', 'termosifon']]);
+        store.set('users/usta1', { ...plumber });
+        node_assert_1.strict.deepEqual(Object.keys((await look()).totals.Bornova), ['klozet_kapagi']);
+    });
     (0, node_test_1.it)('keeps service fees in the province the usta works in', async () => {
         await node_assert_1.strict.rejects(save({ city: 'Ankara', fees: { Çankaya: 100 } }), /hizmet verdiğiniz il \(İzmir\)/);
         await save();
@@ -272,7 +297,7 @@ const save = (extra = {}, uid = 'usta1') => setMyFixedPricesHandler(call(uid, {
         node_assert_1.strict.equal(found.offers[1].total, 767);
         node_assert_1.strict.deepEqual(found.otherDistricts, []);
         // Only the customer total leaves the server, never what the usta is paid or their contact details.
-        node_assert_1.strict.deepEqual(Object.keys(found.offers[0]).sort(), ['canOrder', 'name', 'photoUrl', 'providerId', 'total']);
+        node_assert_1.strict.deepEqual(Object.keys(found.offers[0]).sort(), ['canOrder', 'name', 'photoUrl', 'providerId', 'tier', 'total']);
         const none = (await compare({ ...search, district: 'Çeşme' }));
         node_assert_1.strict.deepEqual(none.offers, []);
         node_assert_1.strict.ok(none.otherDistricts.includes('Konak') && none.otherDistricts.includes('Bornova'));
@@ -300,7 +325,7 @@ const save = (extra = {}, uid = 'usta1') => setMyFixedPricesHandler(call(uid, {
         const found = await look('Bornova');
         node_assert_1.strict.deepEqual(found.ustas.map((u) => u.providerId), ['iki', 'usta1']);
         node_assert_1.strict.deepEqual(found.ustas[1], {
-            providerId: 'usta1', name: 'Mehmet K.', photoUrl: 'https://ornek.test/1.jpg',
+            providerId: 'usta1', name: 'Mehmet K.', photoUrl: 'https://ornek.test/1.jpg', tier: 'usta',
             services: ['Su Tesisatı'], jobs: [{ title: 'Klozet kapağı değişimi', total: 767 }],
         });
         for (const secret of ['0555', 'gizli', 'Gizli', 'Kaya'])

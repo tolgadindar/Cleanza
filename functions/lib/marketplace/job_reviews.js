@@ -13,6 +13,7 @@ const https_1 = require("firebase-functions/v2/https");
 const abuse_rate_limit_1 = require("../security/abuse_rate_limit");
 const app_check_policy_1 = require("../security/app_check_policy");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
+const usta_tier_1 = require("./usta_tier");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 /** Job statuses that represent genuinely finished work — cancelled/rejected
  * jobs are not reviewable. Mirrors the 'completed' family used elsewhere
@@ -141,5 +142,6 @@ exports.submitJobReview = (0, https_1.onCall)({ region: 'us-central1' }, async (
         }
     }
     await batch.commit();
+    await (0, usta_tier_1.refreshUstaTierQuietly)(providerId);
     return { ok: true };
 });

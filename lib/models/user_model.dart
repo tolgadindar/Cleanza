@@ -133,6 +133,9 @@ class UserModel {
   /// through [activeTravelCity]. Not in [toMap]: a profile save must not touch it.
   final String? travelCity;
   final DateTime? travelCityAt;
+
+  /// Earned badge, written by the server only (`usta_tier.dart`). Not in [toMap].
+  final String? ustaTier;
   final List<String>? legacyCities;
   final String? primaryCategory;
   final int? experienceYears;
@@ -274,6 +277,7 @@ class UserModel {
     this.legacyDistricts,
     this.travelCity,
     this.travelCityAt,
+    this.ustaTier,
     this.legacyCities,
     this.primaryCategory,
     this.experienceYears,
@@ -883,6 +887,7 @@ class UserModel {
           ? map['travelCity'] as String
           : null,
       travelCityAt: firestoreTimestampToDate(map['travelCityAt']),
+      ustaTier: map['ustaTier'] is String ? map['ustaTier'] as String : null,
       legacyCities: _stringListFrom(map['cities']),
       subSkills: map['subSkills'] != null
           ? List<String>.from(map['subSkills'])
@@ -1226,6 +1231,7 @@ class UserModel {
     List<String>? legacyDistricts,
     String? travelCity,
     DateTime? travelCityAt,
+    String? ustaTier,
     List<String>? legacyCities,
     bool? canReceiveEmergencyJobs,
     bool? canReceiveScheduledJobs,
@@ -1376,6 +1382,7 @@ class UserModel {
       legacyDistricts: legacyDistricts ?? this.legacyDistricts,
       travelCity: travelCity ?? this.travelCity,
       travelCityAt: travelCityAt ?? this.travelCityAt,
+      ustaTier: ustaTier ?? this.ustaTier,
       legacyCities: legacyCities ?? this.legacyCities,
       primaryCategory: primaryCategory ?? this.primaryCategory,
       experienceYears: experienceYears ?? this.experienceYears,

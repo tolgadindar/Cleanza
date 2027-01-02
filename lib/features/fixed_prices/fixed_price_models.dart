@@ -1,3 +1,4 @@
+import '../../core/marketplace/usta_tier.dart';
 import '../../core/pricing/cleanza_pricing.dart';
 import 'fixed_price_order.dart';
 import '../products/product_marketplace_models.dart' show parseTlAmount;
@@ -43,6 +44,36 @@ List<FixedPriceServiceGroup> _groups(dynamic raw) =>
 Map<String, int> _amounts(dynamic raw) =>
     (raw as Map).map((key, value) => MapEntry('$key', (value as num).toInt()));
 
+/// Where the usta stands and what the next tier takes. All texts come from the server.
+class MyUstaTier {
+  const MyUstaTier({required this.label, required this.nextLabel, required this.steps, required this.locked});
+
+  factory MyUstaTier.fromMap(Map<dynamic, dynamic> map) {
+    final next = map['next'] as Map?;
+    return MyUstaTier(
+      label: '${map['label']}',
+      nextLabel: next == null ? null : '${next['label']}',
+      steps: [
+        for (final step in (next?['steps'] as List? ?? const []).cast<Map>())
+          (text: '${step['text']}', done: step['done'] == true),
+      ],
+      locked: [
+        for (final group in (map['locked'] as List? ?? const []).cast<Map>())
+          (label: '${group['label']}', jobs: [for (final job in group['jobs'] as List) '$job']),
+      ],
+    );
+  }
+
+  final String label;
+
+  /// Null at the top tier, or when the server could not work it out just now.
+  final String? nextLabel;
+  final List<({String text, bool done})> steps;
+
+  /// Jobs of the usta's trades that open with a later tier.
+  final List<({String label, List<String> jobs})> locked;
+}
+
 /// The usta's own list, amounts being what the usta is paid.
 class MyFixedPrices {
   const MyFixedPrices({
@@ -58,6 +89,7 @@ class MyFixedPrices {
     this.orders = 0,
     this.shouldReview = false,
     this.stale = false,
+    this.tier,
   });
 
   factory MyFixedPrices.fromMap(Map<dynamic, dynamic> map) {
@@ -76,6 +108,7 @@ class MyFixedPrices {
       orders: (activity['orders'] as num? ?? 0).toInt(),
       shouldReview: activity['review'] == true,
       stale: map['stale'] == true,
+      tier: map['tier'] is Map ? MyUstaTier.fromMap(map['tier'] as Map) : null,
     );
   }
 
@@ -99,6 +132,9 @@ class MyFixedPrices {
 
   /// Too long unconfirmed: customers do not see the list until the next save.
   final bool stale;
+
+  /// Null from a server that does not know tiers yet.
+  final MyUstaTier? tier;
 }
 
 /// What a customer sees of an usta's prices: customer totals only.
@@ -163,6 +199,7 @@ class DistrictUsta {
     required this.photoUrl,
     required this.services,
     required this.jobs,
+    this.tier = UstaTier.usta,
   });
 
   factory DistrictUsta.fromMap(Map<dynamic, dynamic> map) => DistrictUsta(
@@ -171,6 +208,7 @@ class DistrictUsta {
         photoUrl: map['photoUrl'] as String?,
         services: [for (final service in map['services'] as List) '$service'],
         jobs: [for (final job in (map['jobs'] as List).cast<Map>()) (title: '${job['title']}', total: job['total'] as num)],
+        tier: UstaTier.fromId(map['tier']),
       );
 
   final String providerId;
@@ -180,6 +218,7 @@ class DistrictUsta {
 
   /// What the customer pays for each job alone, everything included.
   final List<({String title, num total})> jobs;
+  final UstaTier tier;
 }
 
 /// [otherDistricts]: nearest first, only when [ustas] is empty.
@@ -192,6 +231,7 @@ class FixedPriceOffer {
     required this.photoUrl,
     required this.total,
     this.canOrder = false,
+    this.tier = UstaTier.usta,
   });
 
   factory FixedPriceOffer.fromMap(Map<dynamic, dynamic> map) => FixedPriceOffer(
@@ -200,6 +240,7 @@ class FixedPriceOffer {
         photoUrl: map['photoUrl'] as String?,
         total: map['total'] as num,
         canOrder: map['canOrder'] == true,
+        tier: UstaTier.fromId(map['tier']),
       );
 
   final String providerId;
@@ -211,6 +252,7 @@ class FixedPriceOffer {
 
   /// This usta can take an order right now.
   final bool canOrder;
+  final UstaTier tier;
 }
 
 enum FixedPriceStatus {
@@ -258,6 +300,7 @@ class FixedPriceEntry {
     this.seen = 0,
     this.orders = 0,
     this.callReason,
+    this.tier = '',
   });
 
   factory FixedPriceEntry.fromMap(Map<dynamic, dynamic> map) {
@@ -281,6 +324,7 @@ class FixedPriceEntry {
       seen: (map['seen'] as num? ?? 0).toInt(),
       orders: (map['orders'] as num? ?? 0).toInt(),
       callReason: FixedPriceCallReason.values.where((r) => r.id == map['callReason']).firstOrNull,
+      tier: '${map['tier'] ?? ''}',
     );
   }
 
@@ -311,6 +355,9 @@ class FixedPriceEntry {
 
   /// Null: nothing to talk about today.
   final FixedPriceCallReason? callReason;
+
+  /// Tier label as the server names it.
+  final String tier;
 
   String get callText => switch (callReason) {
         FixedPriceCallReason.seenNoOrder => 'Fiyatı 30 günde $seen kez gösterildi, sipariş gelmedi. Fiyatını gözden geçirsin.',

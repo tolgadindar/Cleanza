@@ -26,6 +26,8 @@ import '../core/legal/legal_acceptance_matrix.dart';
 import '../core/legal/workspace_legal_activation_gate.dart';
 import '../core/theme/app_theme.dart';
 import '../core/marketplace/provider_home_routing.dart';
+import '../core/marketplace/provider_permission_resolver.dart';
+import '../core/marketplace/usta_tier.dart';
 import '../core/services/provider_document_status.dart';
 import 'provider_documents_screen.dart';
 import 'provider_portfolio_screen.dart';
@@ -410,7 +412,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
               ),
               if (_showDocumentReminderBanner(userModel))
                 _documentReminderBanner(userModel!),
-              if (_showBadgedBanner(userModel)) _badgedProviderBanner(),
+              if (_showBadgedBanner(userModel))
+                _badgedProviderBanner(UstaTier.fromId(userModel?.ustaTier)),
               if (_showSuspendedBanner(userModel)) _suspendedProviderBanner(),
               Expanded(child: _buildBody(ref, userModel)),
             ],
@@ -1020,7 +1023,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Rozetli Usta için gerekli belgeleriniz şunlardır, '
+                  'Gerekli belgeleriniz şunlardır, '
                   'lütfen tamamlayınız:',
                   style: TextStyle(
                     color: AppTheme.textCream,
@@ -1066,12 +1069,14 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
   }
 
   bool _showBadgedBanner(UserModel? user) =>
-      _isBadgedProvider(user) && !_jobAcceptanceSuspended;
+      user != null &&
+      UstaTier.fromId(user.ustaTier) != UstaTier.usta &&
+      !_jobAcceptanceSuspended;
 
   bool _showSuspendedBanner(UserModel? user) =>
       _isBadgedProvider(user) && _jobAcceptanceSuspended;
 
-  Widget _badgedProviderBanner() {
+  Widget _badgedProviderBanner(UstaTier tier) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -1082,7 +1087,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
           SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Rozetli Usta — güven ve performans göstergeleriniz aktif',
+              '${tier.badge}: müşteriler rozetinizi görüyor',
               style: TextStyle(
                 color: AppTheme.textCream,
                 fontWeight: FontWeight.w600,
@@ -1767,7 +1772,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
           SizedBox(height: 8.h),
           Text(
             status.hasAnyMissingDocuments
-                ? 'Rozetli Usta için gerekli belgeleriniz şunlardır, lütfen tamamlayınız: ${missingLabels.join(', ')}'
+                ? 'Gerekli belgeleriniz şunlardır, lütfen tamamlayınız: ${missingLabels.join(', ')}'
                 : 'Belgeleriniz tamamlandı — inceleme sürecinde.',
             style: TextStyle(
               color: AppTheme.textCream.withValues(alpha: 0.85),
@@ -1821,7 +1826,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
           ),
           SizedBox(width: 6.w),
           Text(
-            user.providerTierLabel,
+            ProviderPermissionResolver.readableTierLabel(user),
             style: TextStyle(
               color: AppTheme.accentMustard,
               fontWeight: FontWeight.w700,
