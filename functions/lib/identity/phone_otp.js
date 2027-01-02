@@ -407,7 +407,7 @@ async function provisionSeparateBuyerSession(phone, ownerUid, ownerKind) {
     return { ok: true, phone, customToken };
 }
 function sanitizeDisplayName(raw) {
-    return (0, person_name_1.tidyName)(String(raw ?? '')
+    return (0, person_name_1.tidyName)((0, person_name_1.plainLetters)(String(raw ?? ''))
         .replace(/[^\p{L}\p{N} .'\-]/gu, '')
         .trim()
         .slice(0, 80));

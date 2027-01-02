@@ -4,6 +4,7 @@ import {
   FINANCE_REVIEW_STATUSES, holderNameMatch, ibanBankName, isApprovedFinanceProfile, isCompleteFinanceProfile,
   PENDING_FINANCE_REVIEW_STATUSES, isValidTurkishIban, isValidTurkishIdentityNumber, LEGAL_STATUSES, maskedFinanceProfile, normalizeIban, ProviderLegalStatus,
 } from './provider_finance_private';
+import {plainLetters} from '../identity/person_name';
 import {assertStaffPermission, loadStaffContext} from '../admin/staff_permissions';
 import {IYZICO_API_KEY, IYZICO_SECRET_KEY} from './iyzico_config';
 import {notifyProviderCompanyNudge} from '../notifications/notification_triggers_helpers';
@@ -128,6 +129,10 @@ export async function saveProviderFinanceProfileHandler(request: CallableRequest
   const current = (await ref.get()).data() ?? {};
   const update: Record<string, unknown> = {providerId: uid, legalStatus};
   for (const [key, value] of Object.entries(input)) if (OWNER_FIELDS.has(key)) update[key] = value;
+  // These go to iyzico and on invoices: no decorated letters, spelling untouched.
+  for (const key of ['contactName', 'contactSurname', 'registeredTitle', 'legalCompanyTitle']) {
+    if (typeof update[key] === 'string') update[key] = plainLetters(update[key] as string);
+  }
   if ('iban' in update) {
     const iban = normalizeIban(update.iban);
     if (iban && !isValidTurkishIban(iban)) {

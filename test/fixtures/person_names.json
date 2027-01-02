@@ -22,16 +22,29 @@
     ["tOLGA dİNDAR", "Tolga Dindar"],
     ["josé garcía", "José García"],
     ["Tolga D.", "Tolga D."],
+    ["𝓔𝓝𝓔𝓢 𝓐𝓡𝓥𝓐𝓢", "Enes Arvas"],
+    ["𝓲𝓫𝓻𝓪𝓱𝓲𝓶 𝔂ı𝓵𝓭ı𝔃", "İbrahim Yıldız"],
+    ["𝗬𝗜𝗟𝗠𝗔𝗭 𝗞𝗔𝗬𝗔", "Yılmaz Kaya"],
+    ["𝓘̇𝓢𝓜𝓐𝓘̇𝓛 𝓢̧𝓔𝓝", "İsmail Şen"],
+    ["𝓰ü𝓵 𝓭𝓪𝓰̆", "Gül Dağ"],
+    ["ℰ𝓃ℯ𝓈 𝒜𝓇𝓋𝒶𝓈", "Enes Arvas"],
+    ["Ⓔⓝⓔⓢ Ⓐⓡⓥⓐⓢ", "Enes Arvas"],
+    ["Ｅｎｅｓ Ａｒｖａｓ", "Enes Arvas"],
+    ["🅴🅽🅴🆂 🅰🆁🆅🅰🆂", "Enes Arvas"],
+    ["ᴇɴᴇꜱ ʏɪʟᴍᴀᴢ", "Enes Yılmaz"],
+    ["E̶n̶e̶s̶ A̶r̶v̶a̶s̶", "Enes Arvas"],
+    ["Мария Иванова", "Мария Иванова"],
     ["", ""]
   ],
   "accepted": [
     "Tolga Dindar", "ayşe nur demir", "Su Ay", "M. Ali Kaya", "Ng Li", "José García", "Hans Schmidt",
-    "Can Öz", "Yusuf Işık", "Ahmet Usta", "Sean O'Brien", "Ayşe Demir-Kaya", "Мария Иванова", "Krystyna Wright"
+    "Can Öz", "Yusuf Işık", "Ahmet Usta", "Sean O'Brien", "Ayşe Demir-Kaya", "Мария Иванова", "Krystyna Wright",
+    "𝓔𝓝𝓔𝓢 𝓐𝓡𝓥𝓐𝓢", "Ⓔⓝⓔⓢ Ⓐⓡⓥⓐⓢ"
   ],
   "rejected": [
     "", "P P", "P", "Tolga", "Tolga D", "Tolga D.", "asd asd", "asdf qwer", "sjsjjsjs dkksks", "Test Kullanıcı",
     "deneme deneme", "Mehmet Mehmet", "aaaa bbbb", "tolga35 dindar", "tolga@gmail.com", "Ad Soyad",
-    "Usta Ahmet", "12345", "Tolgaaaa Dindar", "xx yy", "Google Kullanıcısı", "🙂 🙂"
+    "Usta Ahmet", "12345", "Tolgaaaa Dindar", "xx yy", "Google Kullanıcısı", "🙂 🙂", "𝓪𝓼𝓭𝓯 𝓺𝔀𝓮𝓻"
   ],
   "business": ["ABC Yapı Ltd. Şti.", "Yılmaz İnşaat", "Kaya Elektrik Hizmetleri", "Demir Klima"]
 }

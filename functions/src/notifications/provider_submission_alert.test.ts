@@ -86,6 +86,12 @@ describe('IBAN and tax details handed in', () => {
     assert.equal(alerts.length, 2, 'a changed profile needs a new decision');
   });
 
+  it('stores names without decorated letters', async () => {
+    store.set('users/u1', { displayName: 'Mehmet Kaya', isProviderApproved: true });
+    await save({ ...complete, registeredTitle: '𝐊𝐀𝐘𝐀 𝐄𝐥𝐞𝐤𝐭𝐫𝐢𝐤' });
+    assert.equal(store.get('providerFinancePrivate/u1')?.registeredTitle, 'KAYA Elektrik');
+  });
+
   it('never alerts for a test account', async () => {
     store.set('users/u1', { isProviderApproved: true, isTestData: true, activeSuperTestRunId: 'run' });
     await save(complete);

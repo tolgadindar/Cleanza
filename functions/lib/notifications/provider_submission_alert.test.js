@@ -70,6 +70,11 @@ const usta = (verificationDocuments, extra = {}) => ({ displayName: 'Mehmet Kaya
         await save({ ...complete, taxOffice: 'Buca' });
         node_assert_1.strict.equal(alerts.length, 2, 'a changed profile needs a new decision');
     });
+    (0, node_test_1.it)('stores names without decorated letters', async () => {
+        store.set('users/u1', { displayName: 'Mehmet Kaya', isProviderApproved: true });
+        await save({ ...complete, registeredTitle: '𝐊𝐀𝐘𝐀 𝐄𝐥𝐞𝐤𝐭𝐫𝐢𝐤' });
+        node_assert_1.strict.equal(store.get('providerFinancePrivate/u1')?.registeredTitle, 'KAYA Elektrik');
+    });
     (0, node_test_1.it)('never alerts for a test account', async () => {
         store.set('users/u1', { isProviderApproved: true, isTestData: true, activeSuperTestRunId: 'run' });
         await save(complete);

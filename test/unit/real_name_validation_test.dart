@@ -36,6 +36,26 @@ void main() {
   });
 
   group('RealNameValidation', () {
+    test('turns decorated letters into ordinary ones and nothing else', () {
+      const az = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+      for (var style = 0; style < 13; style++) {
+        final styled = String.fromCharCodes([
+          for (var i = 0; i < 52; i++) 0x1d400 + style * 52 + i,
+        ]);
+        expect(RealNameValidation.plainLetters(styled), az);
+      }
+      for (final same in [
+        'İıŞşĞğÇçÖöÜü',
+        'Мария Əli José',
+        'ABC™ ´ 1½ 🙂 🇹🇷 ❤️',
+        'tolga@gmail.com',
+      ]) {
+        expect(RealNameValidation.plainLetters(same), same);
+      }
+      expect(RealNameValidation.tidy('𝐀𝐁𝐂 𝐄𝐥𝐞𝐤𝐭𝐫𝐢𝐤'), 'ABC Elektrik');
+      expect(RealNameValidation.validateFirstName('𝓔𝓝𝓔𝓢'), isNull);
+    });
+
     test('accepts valid Turkish names', () {
       expect(
         RealNameValidation.validateProfileNames(
