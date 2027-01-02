@@ -145,23 +145,89 @@ class RealNameValidation {
     r'(^|[ .])(ltd|sti|a\.?s|tic|san|insaat|yapi|elektrik|klima|tesisat|mobilya|hizmetleri|hizmet|temizlik|dekorasyon|muhendislik|ticaret|sanayi|limited|sirketi|anonim sirketi|teknik|servis|aydinlatma|market|magazasi|nakliyat|grup|group)(?=$|[ .])',
   );
 
+  /// Letter-like signs outside the regular blocks: "ℰ", "ℯ", "ℕ".
+  static const _letterlike = 'ℂℊℋℌℍℎℐℑℒℓℕℙℚℛℜℝℤℨℬℭℯℰℱℳℴ';
+  static const _letterlikePlain = 'CgHHHhIILlNPQRRRZZBCeEFMo';
+
+  /// Small capitals, read as capitals so that "ɪ" gets the same I rule as "I".
+  static const _smallCapitals = 'ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘ\x00ʀꜱᴛᴜᴠᴡ\x00ʏᴢ';
+
+  /// First code point, last code point, and the code the run starts with.
+  static const _styledRuns = [
+    (0xff21, 0xff3a, 65), (0xff41, 0xff5a, 97), // full width
+    (0x24b6, 0x24cf, 65), (0x24d0, 0x24e9, 97), // circled
+    (0x1f130, 0x1f149, 65), // squared
+    (0x1f150, 0x1f169, 65), (0x1f170, 0x1f189, 65), // filled
+  ];
+
+  /// Base letter and combining mark -> the Turkish letter.
+  static const _composed = {
+    'C\u0327': 'Ç',
+    'c\u0327': 'ç',
+    'G\u0306': 'Ğ',
+    'g\u0306': 'ğ',
+    'I\u0307': 'İ',
+    'O\u0308': 'Ö',
+    'o\u0308': 'ö',
+    'S\u0327': 'Ş',
+    's\u0327': 'ş',
+    'U\u0308': 'Ü',
+    'u\u0308': 'ü',
+  };
+
+  static int _plainLetter(int code) {
+    if (code < 0x0250) return code;
+    // Mathematical alphabets: A-Z and a-z, 13 styles one after the other.
+    if (code >= 0x1d400 && code <= 0x1d6a3) {
+      final at = (code - 0x1d400) % 52;
+      return at < 26 ? 65 + at : 71 + at;
+    }
+    if (code == 0x1d6a4) return 0x131; // ı
+    for (final (first, last, start) in _styledRuns) {
+      if (code >= first && code <= last) return start + code - first;
+    }
+    final char = String.fromCharCode(code);
+    final small = _smallCapitals.indexOf(char);
+    if (small >= 0) return 65 + small;
+    final sign = _letterlike.indexOf(char);
+    return sign >= 0 ? _letterlikePlain.codeUnitAt(sign) : code;
+  }
+
+  /// Names typed with decorated letters ("𝓔𝓝𝓔𝓢", "Ⓔⓝⓔⓢ", "ᴇɴᴇꜱ", struck
+  /// through) in ordinary ones. Ordinary text, other alphabets and emoji come
+  /// back as they are.
+  static String plainLetters(String raw) {
+    final cleaned = raw
+        .replaceAll(RegExp('[\u0332-\u0338\u200b\u2060\ufeff]'), '')
+        .replaceAllMapped(
+          RegExp('([\u{1f130}-\u{1f189}])\ufe0f', unicode: true),
+          (m) => m[1]!,
+        );
+    return String.fromCharCodes(
+      cleaned.runes.map(_plainLetter),
+    ).replaceAllMapped(
+      RegExp('[CcGgIOoSsUu][\u0306-\u0308\u0327]'),
+      (m) => _composed[m[0]] ?? m[0]!,
+    );
+  }
+
   /// "tolga DİNDAR" -> "Tolga Dindar". Firm names, e-mails and anything with
-  /// digits come back unchanged.
+  /// digits only lose decorated letters.
   static String tidy(String raw) {
-    final text = raw.trim();
+    final plain = plainLetters(raw);
+    final text = plain.trim();
     final formattable =
         text.isNotEmpty &&
         text.length <= 80 &&
         RegExp(r"^[\p{L}\p{M}\s.'’‘`´-]+$", unicode: true).hasMatch(text) &&
         !_businessWord.hasMatch(_plain(text));
-    return formattable ? format(text) : raw;
+    return formattable ? format(text) : plain;
   }
 
   static String format(String raw) {
-    final text = raw
-        .replaceAll(RegExp('[’‘`´]'), "'")
-        .trim()
-        .replaceAll(RegExp(r'\s+'), ' ');
+    final text = plainLetters(
+      raw,
+    ).replaceAll(RegExp('[’‘`´]'), "'").trim().replaceAll(RegExp(r'\s+'), ' ');
     // Someone who typed İ, Ş or Ğ has a Turkish keyboard, so their I is an ı.
     final turkishKeyboard = RegExp('[İŞĞ]').hasMatch(text);
     return text.splitMapJoin(
@@ -170,11 +236,15 @@ class RealNameValidation {
     );
   }
 
-  static String? validateFirstName(String? value) =>
-      _validateNamePart(value?.trim() ?? '', emptyMessage: 'Ad zorunludur.');
+  static String? validateFirstName(String? value) => _validateNamePart(
+    plainLetters(value ?? '').trim(),
+    emptyMessage: 'Ad zorunludur.',
+  );
 
-  static String? validateLastName(String? value) =>
-      _validateNamePart(value?.trim() ?? '', emptyMessage: 'Soyad zorunludur.');
+  static String? validateLastName(String? value) => _validateNamePart(
+    plainLetters(value ?? '').trim(),
+    emptyMessage: 'Soyad zorunludur.',
+  );
 
   static String? validateProfileName(String? firstName, String? lastName) {
     return validateProfileNames(firstName: firstName, lastName: lastName);
@@ -187,7 +257,8 @@ class RealNameValidation {
     final partError =
         validateFirstName(firstName) ?? validateLastName(lastName);
     if (partError != null) return partError;
-    if (_plain(firstName!.trim()) == _plain(lastName!.trim())) {
+    if (_plain(plainLetters(firstName!).trim()) ==
+        _plain(plainLetters(lastName!).trim())) {
       return 'Ad ve soyad aynı olamaz.';
     }
     return looksReal('$firstName $lastName') ? null : realNameMessage;
@@ -257,11 +328,9 @@ class RealNameValidation {
     return null;
   }
 
-  static List<String> _words(String? value) => (value ?? '')
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((w) => w.isNotEmpty)
-      .toList();
+  static List<String> _words(String? value) => plainLetters(
+    value ?? '',
+  ).trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
 
   static String _lower(String value) =>
       value.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();

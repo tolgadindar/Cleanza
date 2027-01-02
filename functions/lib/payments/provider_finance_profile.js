@@ -45,6 +45,7 @@ exports.createProviderWithdrawalRequestHandler = createProviderWithdrawalRequest
 const admin = __importStar(require("firebase-admin"));
 const https_1 = require("firebase-functions/v2/https");
 const provider_finance_private_1 = require("./provider_finance_private");
+const person_name_1 = require("../identity/person_name");
 const staff_permissions_1 = require("../admin/staff_permissions");
 const iyzico_config_1 = require("./iyzico_config");
 const notification_triggers_helpers_1 = require("../notifications/notification_triggers_helpers");
@@ -159,6 +160,11 @@ async function saveProviderFinanceProfileHandler(request) {
     for (const [key, value] of Object.entries(input))
         if (OWNER_FIELDS.has(key))
             update[key] = value;
+    // These go to iyzico and on invoices: no decorated letters, spelling untouched.
+    for (const key of ['contactName', 'contactSurname', 'registeredTitle', 'legalCompanyTitle']) {
+        if (typeof update[key] === 'string')
+            update[key] = (0, person_name_1.plainLetters)(update[key]);
+    }
     if ('iban' in update) {
         const iban = (0, provider_finance_private_1.normalizeIban)(update.iban);
         if (iban && !(0, provider_finance_private_1.isValidTurkishIban)(iban)) {

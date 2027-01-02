@@ -30,6 +30,53 @@ const KNOWN_SPELLING: Record<string, string> = {
   mirac: 'mirac', simay: 'simay', binali: 'binali', haci: 'hacı', yunis: 'yunis', nusin: 'nusin', kiraz: 'kiraz', kiraci: 'kiracı', yigit: 'yigit',
 };
 
+/** Letter-like signs outside the regular blocks: "ℰ", "ℯ", "ℕ". */
+const LETTERLIKE = 'ℂℊℋℌℍℎℐℑℒℓℕℙℚℛℜℝℤℨℬℭℯℰℱℳℴ';
+const LETTERLIKE_PLAIN = 'CgHHHhIILlNPQRRRZZBCeEFMo';
+/** Small capitals, read as capitals so that "ɪ" gets the same I rule as "I". */
+const SMALL_CAPITALS = 'ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘ\0ʀꜱᴛᴜᴠᴡ\0ʏᴢ';
+
+/** First code point, last code point, and what the run starts with. */
+const STYLED_RUNS: [number, number, string][] = [
+  [0xff21, 0xff3a, 'A'], [0xff41, 0xff5a, 'a'], // full width
+  [0x24b6, 0x24cf, 'A'], [0x24d0, 0x24e9, 'a'], // circled
+  [0x1f130, 0x1f149, 'A'], [0x1f150, 0x1f169, 'A'], [0x1f170, 0x1f189, 'A'], // squared, filled
+];
+
+function plainLetter(char: string): string {
+  const code = char.codePointAt(0) ?? 0;
+  if (code < 0x0250) return char;
+  // Mathematical alphabets: A-Z and a-z, 13 styles one after the other.
+  if (code >= 0x1d400 && code <= 0x1d6a3) {
+    const at = (code - 0x1d400) % 52;
+    return String.fromCharCode(at < 26 ? 65 + at : 71 + at);
+  }
+  if (code === 0x1d6a4) return 'ı';
+  for (const [first, last, start] of STYLED_RUNS) {
+    if (code >= first && code <= last) return String.fromCharCode(start.charCodeAt(0) + code - first);
+  }
+  const small = SMALL_CAPITALS.indexOf(char);
+  if (small >= 0) return String.fromCharCode(65 + small);
+  const sign = LETTERLIKE.indexOf(char);
+  return sign >= 0 ? LETTERLIKE_PLAIN[sign] : char;
+}
+
+/**
+ * Names typed with decorated letters ("𝓔𝓝𝓔𝓢", "Ⓔⓝⓔⓢ", "ᴇɴᴇꜱ", struck through)
+ * in ordinary ones, so they can be searched, read aloud and sent by SMS.
+ * Ordinary text, other alphabets and emoji come back as they are. Not NFKC:
+ * that would also rewrite "´" and "™", and the app has no such function.
+ */
+export function plainLetters(raw: string): string {
+  const cleaned = raw
+    .replace(/[\u0332-\u0338\u200b\u2060\ufeff]/g, '')
+    .replace(/([\u{1f130}-\u{1f189}])\ufe0f/gu, '$1');
+  return Array.from(cleaned)
+    .map(plainLetter)
+    .join('')
+    .normalize('NFC');
+}
+
 function capitalise(word: string): string {
   const [first = '', ...rest] = Array.from(word);
   return first.toLocaleUpperCase('tr') + rest.join('');
@@ -81,7 +128,7 @@ function formatWord(word: string, turkishKeyboard: boolean): string {
 
 /** "tolga DİNDAR" -> "Tolga Dindar". Applying it twice changes nothing more. */
 export function formatPersonName(raw: unknown): string {
-  const text = String(raw ?? '').normalize('NFC').replace(/[’‘`´]/g, "'").trim().replace(/\s+/g, ' ');
+  const text = plainLetters(String(raw ?? '')).replace(/[’‘`´]/g, "'").trim().replace(/\s+/g, ' ');
   // Someone who typed İ, Ş or Ğ has a Turkish keyboard, so their I is an ı.
   const turkishKeyboard = /[İŞĞ]/.test(text);
   return text
@@ -116,7 +163,7 @@ function plain(text: string): string {
 
 /** Firm names are left as they are: "ABC Ltd" must not become "Abc Ltd". */
 export function looksLikeBusinessName(raw: unknown): boolean {
-  return BUSINESS_WORD.test(plain(String(raw ?? '').trim()));
+  return BUSINESS_WORD.test(plain(plainLetters(String(raw ?? '')).trim()));
 }
 
 export type NameProblem = 'missing' | 'not_letters' | 'single_word' | 'not_a_name';
@@ -145,18 +192,18 @@ export function personNameProblem(raw: unknown): NameProblem | null {
 
 /** Text that is safe to rewrite: letters only and not a firm. */
 export function isFormattableName(raw: unknown): boolean {
-  const text = String(raw ?? '').normalize('NFC').trim();
+  const text = plainLetters(String(raw ?? '')).trim();
   return text !== '' && text.length <= 80 && /^[\p{L}\p{M}\s.'’‘`´-]+$/u.test(text) && !looksLikeBusinessName(text);
 }
 
-/** Formats a person's name and returns anything else (firm, e-mail, digits) unchanged. */
+/** Formats a person's name; anything else (firm, e-mail, digits) only loses decorated letters. */
 export function tidyName(raw: string): string {
-  return isFormattableName(raw) ? formatPersonName(raw) : raw;
+  return isFormattableName(raw) ? formatPersonName(raw) : plainLetters(raw);
 }
 
 /** A capital I made the spelling a guess (see lowerPlainCapitals). */
 export function isGuessedSpelling(raw: unknown): boolean {
-  return /\p{Lu}*I\p{Lu}+|\p{Lu}+I\p{Lu}*/u.test(String(raw ?? '').normalize('NFC'));
+  return /\p{Lu}*I\p{Lu}+|\p{Lu}+I\p{Lu}*/u.test(plainLetters(String(raw ?? '')));
 }
 
 export const NAME_FIELDS = ['firstName', 'lastName', 'fullName', 'displayName', 'publicDisplayName'] as const;

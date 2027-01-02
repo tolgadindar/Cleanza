@@ -9,6 +9,8 @@ import {
   looksLikeBusinessName,
   nameFormatPatch,
   personNameProblem,
+  plainLetters,
+  tidyName,
 } from './person_name';
 
 const cases = JSON.parse(
@@ -35,6 +37,20 @@ describe('person name', () => {
     }
     for (const name of ['Ali Tican', 'Sanem Kaya', 'Tolga Dindar']) assert.equal(looksLikeBusinessName(name), false, name);
     assert.deepEqual(nameFormatPatch({ displayName: 'tolga35', fullName: 'ABC YAPI LTD' }), {});
+  });
+  it('turns decorated letters into ordinary ones and nothing else', () => {
+    const az = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+    for (let style = 0; style < 13; style++) {
+      const styled = Array.from(az, (_, i) => String.fromCodePoint(0x1d400 + style * 52 + i)).join('');
+      assert.equal(plainLetters(styled), az, `style ${style}`);
+    }
+    for (const same of ['İıŞşĞğÇçÖöÜü', 'Мария Əli José', 'ABC™ ´ 1½ 🙂 🇹🇷 ❤️', 'tolga@gmail.com', '  a  ']) {
+      assert.equal(plainLetters(same), same);
+    }
+    for (const sign of 'ℂℊℋℌℍℎℐℑℒℓℕℙℚℛℜℝℤℨℬℭℯℰℱℳℴ') assert.equal(plainLetters(sign), sign.normalize('NFKC'));
+    // A firm keeps its capitals, but not the decoration.
+    assert.equal(tidyName('𝐀𝐁𝐂 𝐄𝐥𝐞𝐤𝐭𝐫𝐢𝐤'), 'ABC Elektrik');
+    assert.deepEqual(nameFormatPatch({ fullName: '𝓔𝓝𝓔𝓢 𝓐𝓡𝓥𝓐𝓢' }), { fullName: 'Enes Arvas' });
   });
   it('patches only the fields that change, never a test account or an undone record', () => {
     const data = { firstName: 'tolga', lastName: 'Dindar', displayName: 'TOLGA DİNDAR', city: 'izmir' };

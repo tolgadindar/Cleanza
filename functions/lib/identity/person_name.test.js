@@ -33,6 +33,21 @@ const cases = JSON.parse((0, node_fs_1.readFileSync)((0, node_path_1.join)(__dir
             strict_1.default.equal((0, person_name_1.looksLikeBusinessName)(name), false, name);
         strict_1.default.deepEqual((0, person_name_1.nameFormatPatch)({ displayName: 'tolga35', fullName: 'ABC YAPI LTD' }), {});
     });
+    (0, node_test_1.it)('turns decorated letters into ordinary ones and nothing else', () => {
+        const az = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+        for (let style = 0; style < 13; style++) {
+            const styled = Array.from(az, (_, i) => String.fromCodePoint(0x1d400 + style * 52 + i)).join('');
+            strict_1.default.equal((0, person_name_1.plainLetters)(styled), az, `style ${style}`);
+        }
+        for (const same of ['İıŞşĞğÇçÖöÜü', 'Мария Əli José', 'ABC™ ´ 1½ 🙂 🇹🇷 ❤️', 'tolga@gmail.com', '  a  ']) {
+            strict_1.default.equal((0, person_name_1.plainLetters)(same), same);
+        }
+        for (const sign of 'ℂℊℋℌℍℎℐℑℒℓℕℙℚℛℜℝℤℨℬℭℯℰℱℳℴ')
+            strict_1.default.equal((0, person_name_1.plainLetters)(sign), sign.normalize('NFKC'));
+        // A firm keeps its capitals, but not the decoration.
+        strict_1.default.equal((0, person_name_1.tidyName)('𝐀𝐁𝐂 𝐄𝐥𝐞𝐤𝐭𝐫𝐢𝐤'), 'ABC Elektrik');
+        strict_1.default.deepEqual((0, person_name_1.nameFormatPatch)({ fullName: '𝓔𝓝𝓔𝓢 𝓐𝓡𝓥𝓐𝓢' }), { fullName: 'Enes Arvas' });
+    });
     (0, node_test_1.it)('patches only the fields that change, never a test account or an undone record', () => {
         const data = { firstName: 'tolga', lastName: 'Dindar', displayName: 'TOLGA DİNDAR', city: 'izmir' };
         strict_1.default.deepEqual((0, person_name_1.nameFormatPatch)(data), { firstName: 'Tolga', displayName: 'Tolga Dindar' });
