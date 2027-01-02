@@ -111,9 +111,10 @@ describe('provider trust core', () => {
       identityVerified: true,
       academyCompletionRate: 1,
       completedJobCount: 20,
-      operationalLevel: 'kademe_2',
+      ustaTier: 'rozetli',
     });
     assert.ok(!badges.some((b) => b.includes('risk')));
     assert.ok(badges.includes('Kimliği doğrulandı'));
+    assert.ok(badges.includes('Rozetli Usta'));
   });
 });

@@ -232,6 +232,34 @@ describe('fixed price callables', () => {
     assert.deepEqual([later.prices, later.fees], [{ sifon: 500 }, {}]);
   });
 
+  it('opens medium jobs with the badge; a medium price from before tiers stays', async () => {
+    const termosifon = { prices: { klozet_kapagi: 400, termosifon: 900 } };
+    await assert.rejects(save(termosifon), /Elektrikli termosifon montajı: .*Rozetli Usta kademesinde açılır/);
+    const first = await getMyFixedPricesHandler(call('usta1'));
+    const shown = (mine: typeof first) => mine.services.flatMap((s) => s.jobs).some((j) => j.id === 'termosifon');
+    assert.equal(shown(first), false);
+    assert.equal(first.tier.label, 'Usta');
+    assert.ok(first.tier.locked[0].jobs.includes('Elektrikli termosifon montajı'));
+
+    // Saved before tiers existed: no keptJobIds on the record. Dropping the price gives the right up.
+    store.set('providerFixedPrices/usta1', { city: 'İzmir', prices: { termosifon: 800 }, fees: {}, termsVersion: FIXED_PRICE_TERMS_VERSION });
+    assert.equal(shown(await getMyFixedPricesHandler(call('usta1'))), true);
+    assert.equal(((await save(termosifon)) as Doc).ok, true);
+    await save();
+    await assert.rejects(save(termosifon), /kademesinde açılır/);
+  });
+
+  it('takes medium prices off sale when the badge is lost', async () => {
+    store.set('system_settings/fixedPrices', { customerOpen: true });
+    store.set('users/usta1', { ...plumber, ustaTier: 'rozetli' });
+    await save({ prices: { klozet_kapagi: 400, termosifon: 900 } });
+    const look = () => getPublicProviderProfileHandler(call(null, { providerId: 'usta1' }));
+    const open = await look();
+    assert.deepEqual([open.tier, Object.keys(open.totals.Bornova).sort()], ['rozetli', ['klozet_kapagi', 'termosifon']]);
+    store.set('users/usta1', { ...plumber });
+    assert.deepEqual(Object.keys((await look()).totals.Bornova), ['klozet_kapagi']);
+  });
+
   it('keeps service fees in the province the usta works in', async () => {
     await assert.rejects(save({ city: 'Ankara', fees: { Çankaya: 100 } }), /hizmet verdiğiniz il \(İzmir\)/);
     await save();
@@ -304,7 +332,7 @@ describe('fixed price callables', () => {
     assert.equal(found.offers[1].total, 767);
     assert.deepEqual(found.otherDistricts, []);
     // Only the customer total leaves the server, never what the usta is paid or their contact details.
-    assert.deepEqual(Object.keys(found.offers[0]).sort(), ['canOrder', 'name', 'photoUrl', 'providerId', 'total']);
+    assert.deepEqual(Object.keys(found.offers[0]).sort(), ['canOrder', 'name', 'photoUrl', 'providerId', 'tier', 'total']);
 
     const none = (await compare({ ...search, district: 'Çeşme' })) as typeof found;
     assert.deepEqual(none.offers, []);
@@ -335,7 +363,7 @@ describe('fixed price callables', () => {
     const found = await look('Bornova');
     assert.deepEqual((found.ustas as Doc[]).map((u) => u.providerId), ['iki', 'usta1']);
     assert.deepEqual((found.ustas as Doc[])[1], {
-      providerId: 'usta1', name: 'Mehmet K.', photoUrl: 'https://ornek.test/1.jpg',
+      providerId: 'usta1', name: 'Mehmet K.', photoUrl: 'https://ornek.test/1.jpg', tier: 'usta',
       services: ['Su Tesisatı'], jobs: [{ title: 'Klozet kapağı değişimi', total: 767 }],
     });
     for (const secret of ['0555', 'gizli', 'Gizli', 'Kaya']) assert.ok(!JSON.stringify(found).includes(secret), secret);

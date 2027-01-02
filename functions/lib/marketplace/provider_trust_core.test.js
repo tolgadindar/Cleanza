@@ -95,9 +95,10 @@ const provider_trust_core_1 = require("./provider_trust_core");
             identityVerified: true,
             academyCompletionRate: 1,
             completedJobCount: 20,
-            operationalLevel: 'kademe_2',
+            ustaTier: 'rozetli',
         });
         strict_1.default.ok(!badges.some((b) => b.includes('risk')));
         strict_1.default.ok(badges.includes('Kimliği doğrulandı'));
+        strict_1.default.ok(badges.includes('Rozetli Usta'));
     });
 });

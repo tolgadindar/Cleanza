@@ -27,7 +27,10 @@ import {
   fixedPriceJobsFor,
   fixedPriceProgress,
   isStalePrice,
+  keptJobIds,
+  livePrices,
   MAX_JOB_SUGGESTION_LENGTH,
+  mayPriceJob,
   missingFixedPriceStep,
   normalizeFixedPrices,
   normalizeServiceFees,
@@ -46,6 +49,8 @@ import { countOrders, PRICE_GAPS, PRICE_STATS, recordPriceSearch, seenInWindow, 
 import { productCity, productDistricts } from './product_order_core';
 import { servedProvince } from './provider_match_helpers';
 import { districtsNearFirst } from './provider_travel_city';
+import { refreshUstaTierQuietly } from './usta_tier';
+import { nextTierSteps, TIER_FOR_SCOPE, TIER_LABELS, ustaTierOf } from './usta_tier_core';
 
 type Json = Record<string, unknown>;
 const db = () => adminFirestore();
@@ -74,6 +79,7 @@ function amounts(raw: unknown): Record<string, number> {
 
 export async function getMyFixedPricesHandler(request: CallableRequest<Json>) {
   const uid = requireUid(request);
+  const standing = await refreshUstaTierQuietly(uid);
   const [user, snap, stats, orders] = await Promise.all([
     loadUser(uid),
     priceRef(uid).get(),
@@ -84,7 +90,10 @@ export async function getMyFixedPricesHandler(request: CallableRequest<Json>) {
   const seen = seenInWindow(stats.data()?.days, now);
   const orderCount = countOrders(orders.docs.map((doc) => doc.data()), now).get(uid) ?? 0;
   const saved = snap.data() ?? {};
-  const jobs = fixedPriceJobsFor(user);
+  const kept = keptJobIds(saved);
+  const trade = fixedPriceJobsFor(user);
+  const jobs = trade.filter((job) => mayPriceJob(user, job, kept));
+  const locked = trade.filter((job) => !jobs.includes(job));
   const city = servedProvince(user) ?? productCity(saved.city);
   // Fees written for another province say nothing about this one.
   const fees = productCity(saved.city) === city ? amounts(saved.fees) : {};
@@ -94,7 +103,19 @@ export async function getMyFixedPricesHandler(request: CallableRequest<Json>) {
     services: Object.entries(FIXED_PRICE_SERVICES)
       .map(([serviceId, name]) => ({ serviceId, name, jobs: jobs.filter((job) => job.serviceId === serviceId) }))
       .filter((service) => service.jobs.length > 0),
-    prices: amounts(saved.prices),
+    prices: livePrices(user, saved),
+    tier: {
+      id: ustaTierOf(user),
+      label: TIER_LABELS[ustaTierOf(user)],
+      next: standing && nextTierSteps(standing),
+      // Named, not priced: what the usta works towards.
+      locked: (['orta', 'genis'] as const)
+        .map((scope) => ({
+          label: TIER_LABELS[TIER_FOR_SCOPE[scope]],
+          jobs: locked.filter((job) => job.scope === scope).map((job) => job.title),
+        }))
+        .filter((group) => group.jobs.length > 0),
+    },
     fees: Object.fromEntries(Object.entries(fees).map(([name, fee]) => [canonicalDistrict(city, name) ?? name, fee])),
     // The usta's own numbers only.
     activity: { days: STATS_DAYS, seen, orders: orderCount, review: seen >= SEEN_WITHOUT_ORDER && orderCount === 0 },
@@ -132,6 +153,11 @@ export async function setMyFixedPricesHandler(request: CallableRequest<Json>) {
   // The confirm check compares with what is stored, so it reads in the same transaction.
   return db().runTransaction(async (tx) => {
     const before = (await tx.get(priceRef(uid))).data() ?? {};
+    const kept = keptJobIds(before);
+    const locked = jobs.find((job) => prices[job.id] !== undefined && !mayPriceJob(user, job, kept));
+    if (locked) {
+      throw new HttpsError('failed-precondition', `${locked.title}: bu işe fiyat yazmak ${TIER_LABELS[TIER_FOR_SCOPE[locked.scope]]} kademesinde açılır.`);
+    }
     const termsKnown = before.termsVersion === FIXED_PRICE_TERMS_VERSION;
     if (!termsKnown && text(data.acceptedTermsVersion) !== FIXED_PRICE_TERMS_VERSION) {
       throw new HttpsError('failed-precondition', 'Kaydetmek için sabit fiyat kurallarını onaylayın.');
@@ -153,6 +179,7 @@ export async function setMyFixedPricesHandler(request: CallableRequest<Json>) {
       providerId: uid,
       city,
       prices,
+      keptJobIds: kept.filter((id) => prices[id] !== undefined),
       fees,
       jobIds: Object.keys(prices).sort(),
       districts: Object.keys(fees).sort(),
@@ -183,7 +210,7 @@ export async function fixedPriceReminderHandler(request: CallableRequest<Json>) 
   }
   const [user, priceSnap] = await Promise.all([loadUser(uid), priceRef(uid).get()]);
   const saved = priceSnap.data() ?? {};
-  const { jobCount, feeCount } = fixedPriceProgress(user, { prices: amounts(saved.prices), fees: amounts(saved.fees) });
+  const { jobCount, feeCount } = fixedPriceProgress(user, { prices: livePrices(user, saved), fees: amounts(saved.fees) });
   const step = fixedPriceJobsFor(user).length === 0
     ? null
     : missingFixedPriceStep(jobCount, feeCount)
@@ -244,7 +271,7 @@ export async function suggestFixedPriceJobHandler(request: CallableRequest<Json>
 
 const coverageOf = (user: Json, saved: Json) => pricedCoverage(
   user,
-  { city: saved.city, prices: amounts(saved.prices), fees: amounts(saved.fees), confirmedAtMs: millis(saved.confirmedAt) },
+  { city: saved.city, prices: livePrices(user, saved), fees: amounts(saved.fees), confirmedAtMs: millis(saved.confirmedAt) },
   Date.now(),
 );
 
@@ -281,7 +308,7 @@ export async function getPublicProviderProfileHandler(request: CallableRequest<J
     ...publicProviderProfile(
       providerId,
       user,
-      { city: productCity(saved.city), prices: amounts(saved.prices), fees: amounts(saved.fees) },
+      { city: productCity(saved.city), prices: livePrices(user, saved), fees: amounts(saved.fees) },
       config,
     ),
     // Tells the usta whether customers see this page yet.
@@ -316,12 +343,15 @@ export async function getFixedPriceComparisonHandler(request: CallableRequest<Js
     && canonicalProvince(doc.data().city) === city);
   const [config, all] = await Promise.all([
     readFinanceConfig(),
-    Promise.all(saved.map(async (doc) => ({
-      providerId: doc.id,
-      user: await loadUser(doc.id),
-      doc: doc.data(),
-      saved: { city, prices: amounts(doc.data().prices), fees: amounts(doc.data().fees) },
-    }))),
+    Promise.all(saved.map(async (doc) => {
+      const user = await loadUser(doc.id);
+      return {
+        providerId: doc.id,
+        user,
+        doc: doc.data(),
+        saved: { city, prices: livePrices(user, doc.data()), fees: amounts(doc.data().fees) },
+      };
+    })),
   ]);
   const ustas = all.filter((usta) => coverageOf(usta.user, usta.doc) !== null);
   if (!jobId) {
@@ -383,7 +413,7 @@ export async function listProviderFixedPricesHandler(request: CallableRequest<Js
     const doc = savedById.get(uid);
     const entry = fixedPriceEntry(uid, user, doc ? {
       city: doc.city,
-      prices: amounts(doc.prices),
+      prices: livePrices(user, doc),
       fees: amounts(doc.fees),
       confirmedAtMs: millis(doc.confirmedAt),
     } : null, {

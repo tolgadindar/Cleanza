@@ -13,6 +13,7 @@ import {
 } from '../admin/staff_permissions';
 import { adminFirestore } from '../test_accounts/admin_sdk';
 import { recordProviderTrustEventInternal } from './provider_trust_system';
+import { refreshUstaTierQuietly } from './usta_tier';
 import { validateProviderOperationalEligibility } from './provider_eligibility';
 import { getActiveReleaseHolds } from './dispute_release_holds';
 import {
@@ -795,6 +796,8 @@ export async function makeDisputeDecisionHandler(request: CallableRequest) {
       actorId: ctx.staffId,
     });
   }
+
+  await refreshUstaTierQuietly(text(dispute.providerId));
 
   await writeStaffAudit({
     action: 'dispute_decision',

@@ -10,6 +10,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
 import { observeAppCheckToken } from '../security/app_check_policy';
 import { adminFirestore, adminFieldValue } from '../test_accounts/admin_sdk';
+import { refreshUstaTierQuietly } from './usta_tier';
 
 const db = () => adminFirestore();
 
@@ -161,6 +162,7 @@ export const submitJobReview = onCall({ region: 'us-central1' }, async (request)
     }
   }
   await batch.commit();
+  await refreshUstaTierQuietly(providerId);
 
   return { ok: true };
 });

@@ -3,6 +3,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.CALL_REASONS = exports.CONTACT_PAUSE_MS = exports.SEEN_WITHOUT_ORDER = exports.FIXED_PRICE_REMINDER_PAUSE_MS = exports.timeMs = exports.PRICE_CONFIRM_ASK_MS = exports.PRICE_VALID_MS = exports.FIXED_PRICE_TERMS = exports.FIXED_PRICE_TERMS_VERSION = exports.MAX_JOB_SUGGESTION_LENGTH = exports.MAX_SERVICE_FEE = exports.MAX_FIXED_PRICE = void 0;
 exports.fixedPriceJob = fixedPriceJob;
 exports.fixedPriceJobsFor = fixedPriceJobsFor;
+exports.keptJobIds = keptJobIds;
+exports.mayPriceJob = mayPriceJob;
+exports.livePrices = livePrices;
 exports.isStalePrice = isStalePrice;
 exports.normalizeFixedPrices = normalizeFixedPrices;
 exports.normalizeServiceFees = normalizeServiceFees;
@@ -35,6 +38,7 @@ const tr_provinces_1 = require("../admin/tr_provinces");
 const cleanza_pricing_1 = require("../pricing/cleanza_pricing");
 const fixed_price_jobs_1 = require("./fixed_price_jobs");
 const product_order_core_1 = require("./product_order_core");
+const usta_tier_core_1 = require("./usta_tier_core");
 const provider_match_helpers_1 = require("./provider_match_helpers");
 exports.MAX_FIXED_PRICE = 500000;
 exports.MAX_SERVICE_FEE = 5000;
@@ -59,6 +63,31 @@ function fixedPriceJobsFor(user) {
     if (!(0, product_order_core_1.isProviderUserDoc)(user) || !(0, provider_match_helpers_1.isApprovedProviderDoc)(provider))
         return [];
     return fixed_price_jobs_1.FIXED_PRICE_JOBS.filter((job) => (0, provider_match_helpers_1.providerHasAnyCategory)(provider, [job.serviceId]));
+}
+const amounts = (raw) => Object.fromEntries(Object.entries((raw ?? {})).filter((e) => typeof e[1] === 'number'));
+/**
+ * Jobs above the usta's tier that were priced before tiers existed: those
+ * prices stay (owner, 1 Jan 2027). A list without the field is from that time.
+ */
+function keptJobIds(saved) {
+    return Array.isArray(saved.keptJobIds)
+        ? saved.keptJobIds.filter((id) => typeof id === 'string')
+        : Object.keys(amounts(saved.prices)).filter((id) => (JOB_BY_ID.get(id)?.scope ?? 'basit') !== 'basit');
+}
+/** May this usta have a price for the job: their tier allows it, or the price is from before tiers. */
+function mayPriceJob(user, job, kept) {
+    return (0, usta_tier_core_1.tierAllows)((0, usta_tier_core_1.ustaTierOf)(user), job.scope) || kept.includes(job.id);
+}
+/**
+ * The stored prices that count now. Everything that shows, sells or opens a
+ * place by price reads them here, so a lost badge takes its prices off sale.
+ */
+function livePrices(user, saved) {
+    const kept = keptJobIds(saved);
+    return Object.fromEntries(Object.entries(amounts(saved.prices)).filter(([id]) => {
+        const job = JOB_BY_ID.get(id);
+        return job !== undefined && mayPriceJob(user, job, kept);
+    }));
 }
 /**
  * A price nobody confirmed for this long is not shown to customers and cannot be
@@ -168,6 +197,7 @@ function publicProviderProfile(providerId, user, saved, config = cleanza_pricing
         photoUrl: photo.startsWith('https://') ? photo : null,
         rating: reviewCount > 0 && rating > 0 && rating <= 5 ? rating : null,
         reviewCount,
+        tier: (0, usta_tier_core_1.ustaTierOf)(user),
         city: saved.city,
         services: Object.entries(fixed_price_jobs_1.FIXED_PRICE_SERVICES)
             .map(([serviceId, name]) => ({
@@ -228,10 +258,11 @@ function pricedUstasOf(params) {
         .filter((profile) => profile.services.length > 0);
     const ustas = profiles
         .filter(({ totals }) => totals[district] !== undefined)
-        .map(({ providerId, name, photoUrl, services, totals }) => ({
+        .map(({ providerId, name, photoUrl, tier, services, totals }) => ({
         providerId,
         name,
         photoUrl,
+        tier,
         services: services.map((service) => service.name),
         jobs: services.flatMap((service) => service.jobs).map(({ id, title }) => ({ title, total: totals[district][id] })),
     }))
@@ -251,8 +282,8 @@ function compareFixedPrices(params) {
         .filter(({ profile }) => profile.services.some((service) => service.jobs.some((job) => job.id === jobId)));
     const offers = priced
         .filter(({ profile }) => profile.totals[district] !== undefined)
-        .map(({ profile: { providerId, name, photoUrl, totals } }) => ({
-        providerId, name, photoUrl, total: totals[district][jobId],
+        .map(({ profile: { providerId, name, photoUrl, tier, totals } }) => ({
+        providerId, name, photoUrl, tier, total: totals[district][jobId],
     }))
         .sort((a, b) => a.total - b.total || a.name.localeCompare(b.name, 'tr'));
     const others = new Set(priced.flatMap(({ saved }) => Object.keys(saved.fees)));
@@ -297,6 +328,7 @@ function fixedPriceEntry(providerId, user, saved, card = { shownAtMs: null, open
         name: [text(user.firstName), text(user.lastName)].filter(Boolean).join(' ')
             || text(user.displayName) || text(user.fullName) || text(user.publicDisplayName) || 'İsimsiz usta',
         city: (0, tr_provinces_1.canonicalProvince)(saved?.city) ?? (0, tr_provinces_1.canonicalProvince)(user.serviceCity) ?? (0, tr_provinces_1.canonicalProvince)(user.city) ?? '',
+        tier: usta_tier_core_1.TIER_LABELS[(0, usta_tier_core_1.ustaTierOf)(user)],
         services: [...new Set(jobs.map((job) => fixed_price_jobs_1.FIXED_PRICE_SERVICES[job.serviceId]))],
         status: filled === 2 ? 'ready' : filled === 1 ? 'partial' : 'none',
         stale: filled > 0 && isStalePrice(saved?.confirmedAtMs ?? null, nowMs),

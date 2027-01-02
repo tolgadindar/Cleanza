@@ -999,7 +999,7 @@ class _CrmProviderReviewDetailScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionTitle('Kategoriye Özel Belgeler (Rozetli Usta)'),
+        _sectionTitle('Kategoriye Özel Belgeler'),
         const SizedBox(height: 4),
         Text(
           'Regulated kategorilerde (elektrik, su tesisatı, doğal gaz/kombi, '

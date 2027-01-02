@@ -105,7 +105,7 @@ const amounts = (raw) => Object.fromEntries(Object.entries((raw ?? {})).filter((
 function openedByPrices(user, saved, settings, nowMs) {
     if (!saved)
         return null;
-    const list = { city: saved.city, prices: amounts(saved.prices), fees: amounts(saved.fees), confirmedAtMs: (0, fixed_price_core_1.timeMs)(saved.confirmedAt) };
+    const list = { city: saved.city, prices: (0, fixed_price_core_1.livePrices)(user, saved), fees: amounts(saved.fees), confirmedAtMs: (0, fixed_price_core_1.timeMs)(saved.confirmedAt) };
     const priced = (0, fixed_price_core_1.pricedCoverage)(user, list, nowMs);
     if (!priced)
         return null;

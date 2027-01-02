@@ -1,6 +1,6 @@
 import '../../models/user_model.dart';
+import 'usta_tier.dart';
 import '../users/public_display_name.dart';
-import 'provider_permission_resolver.dart';
 
 /// Algorithmic Turkish provider summary for customer offer cards.
 class ProviderSummaryBuilder {
@@ -88,10 +88,9 @@ class ProviderSummaryBuilder {
   }
 
   static String? _tierHint(UserModel provider) {
-    if (ProviderPermissionResolver.isBadged(provider)) return 'rozetli';
+    if (UstaTier.fromId(provider.ustaTier) != UstaTier.usta) return 'rozetli';
     if (provider.isApprovedProvider) return 'onaylı';
     final tier = provider.resolvedProviderTier;
-    if (tier == ProviderTier.verified) return 'rozetli';
     if (tier == ProviderTier.discovery) return 'keşif';
     if (tier == ProviderTier.emergency) return 'acil durum';
     return null;

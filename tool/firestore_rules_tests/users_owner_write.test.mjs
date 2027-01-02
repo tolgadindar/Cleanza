@@ -398,6 +398,16 @@ test('an approved usta can correct the name; the old names stay on the server', 
   await assertFails(setDoc(doc(env.authenticatedContext(UID).firestore(), 'userNameChanges', 'a'), { runId: 'x' }));
 });
 
+test('an usta cannot write, keep or clear their own tier', async () => {
+  await assertFails(setDoc(own(), { ...PENDING, ustaTier: 'rozetli' }));
+  await seed(APPROVED);
+  await assertFails(updateDoc(own(), { ustaTier: 'cleanza_ustasi' }));
+  await seed({ ...APPROVED, ustaTier: 'rozetli', ustaTierAt: new Date(0) });
+  await assertFails(updateDoc(own(), { ustaTier: 'cleanza_ustasi' }));
+  await assertFails(updateDoc(own(), { ustaTier: deleteField() }));
+  await assertSucceeds(updateDoc(own(), { bio: 'Merhaba' }));
+});
+
 test('an approved usta cannot open, extend or move a travel province, nor change the service area', async () => {
   await seed({ ...APPROVED, serviceCity: 'İzmir' });
   await assertFails(updateDoc(own(), { travelCity: 'Ankara', travelCityAt: serverTimestamp() }));

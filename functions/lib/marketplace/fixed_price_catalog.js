@@ -32,6 +32,8 @@ const fixed_price_stats_1 = require("./fixed_price_stats");
 const product_order_core_1 = require("./product_order_core");
 const provider_match_helpers_1 = require("./provider_match_helpers");
 const provider_travel_city_1 = require("./provider_travel_city");
+const usta_tier_1 = require("./usta_tier");
+const usta_tier_core_1 = require("./usta_tier_core");
 const db = () => (0, admin_sdk_1.adminFirestore)();
 const priceRef = (uid) => db().collection('providerFixedPrices').doc(uid);
 /** Server only, like the prices: first shown / opened and last dismissed time of the home page card. */
@@ -54,6 +56,7 @@ function amounts(raw) {
 }
 async function getMyFixedPricesHandler(request) {
     const uid = requireUid(request);
+    const standing = await (0, usta_tier_1.refreshUstaTierQuietly)(uid);
     const [user, snap, stats, orders] = await Promise.all([
         loadUser(uid),
         priceRef(uid).get(),
@@ -64,7 +67,10 @@ async function getMyFixedPricesHandler(request) {
     const seen = (0, fixed_price_stats_1.seenInWindow)(stats.data()?.days, now);
     const orderCount = (0, fixed_price_stats_1.countOrders)(orders.docs.map((doc) => doc.data()), now).get(uid) ?? 0;
     const saved = snap.data() ?? {};
-    const jobs = (0, fixed_price_core_1.fixedPriceJobsFor)(user);
+    const kept = (0, fixed_price_core_1.keptJobIds)(saved);
+    const trade = (0, fixed_price_core_1.fixedPriceJobsFor)(user);
+    const jobs = trade.filter((job) => (0, fixed_price_core_1.mayPriceJob)(user, job, kept));
+    const locked = trade.filter((job) => !jobs.includes(job));
     const city = (0, provider_match_helpers_1.servedProvince)(user) ?? (0, product_order_core_1.productCity)(saved.city);
     // Fees written for another province say nothing about this one.
     const fees = (0, product_order_core_1.productCity)(saved.city) === city ? amounts(saved.fees) : {};
@@ -74,7 +80,19 @@ async function getMyFixedPricesHandler(request) {
         services: Object.entries(fixed_price_jobs_1.FIXED_PRICE_SERVICES)
             .map(([serviceId, name]) => ({ serviceId, name, jobs: jobs.filter((job) => job.serviceId === serviceId) }))
             .filter((service) => service.jobs.length > 0),
-        prices: amounts(saved.prices),
+        prices: (0, fixed_price_core_1.livePrices)(user, saved),
+        tier: {
+            id: (0, usta_tier_core_1.ustaTierOf)(user),
+            label: usta_tier_core_1.TIER_LABELS[(0, usta_tier_core_1.ustaTierOf)(user)],
+            next: standing && (0, usta_tier_core_1.nextTierSteps)(standing),
+            // Named, not priced: what the usta works towards.
+            locked: ['orta', 'genis']
+                .map((scope) => ({
+                label: usta_tier_core_1.TIER_LABELS[usta_tier_core_1.TIER_FOR_SCOPE[scope]],
+                jobs: locked.filter((job) => job.scope === scope).map((job) => job.title),
+            }))
+                .filter((group) => group.jobs.length > 0),
+        },
         fees: Object.fromEntries(Object.entries(fees).map(([name, fee]) => [(0, tr_provinces_1.canonicalDistrict)(city, name) ?? name, fee])),
         // The usta's own numbers only.
         activity: { days: fixed_price_stats_1.STATS_DAYS, seen, orders: orderCount, review: seen >= fixed_price_core_1.SEEN_WITHOUT_ORDER && orderCount === 0 },
@@ -108,6 +126,11 @@ async function setMyFixedPricesHandler(request) {
     // The confirm check compares with what is stored, so it reads in the same transaction.
     return db().runTransaction(async (tx) => {
         const before = (await tx.get(priceRef(uid))).data() ?? {};
+        const kept = (0, fixed_price_core_1.keptJobIds)(before);
+        const locked = jobs.find((job) => prices[job.id] !== undefined && !(0, fixed_price_core_1.mayPriceJob)(user, job, kept));
+        if (locked) {
+            throw new https_1.HttpsError('failed-precondition', `${locked.title}: bu işe fiyat yazmak ${usta_tier_core_1.TIER_LABELS[usta_tier_core_1.TIER_FOR_SCOPE[locked.scope]]} kademesinde açılır.`);
+        }
         const termsKnown = before.termsVersion === fixed_price_core_1.FIXED_PRICE_TERMS_VERSION;
         if (!termsKnown && text(data.acceptedTermsVersion) !== fixed_price_core_1.FIXED_PRICE_TERMS_VERSION) {
             throw new https_1.HttpsError('failed-precondition', 'Kaydetmek için sabit fiyat kurallarını onaylayın.');
@@ -130,6 +153,7 @@ async function setMyFixedPricesHandler(request) {
             providerId: uid,
             city,
             prices,
+            keptJobIds: kept.filter((id) => prices[id] !== undefined),
             fees,
             jobIds: Object.keys(prices).sort(),
             districts: Object.keys(fees).sort(),
@@ -159,7 +183,7 @@ async function fixedPriceReminderHandler(request) {
     }
     const [user, priceSnap] = await Promise.all([loadUser(uid), priceRef(uid).get()]);
     const saved = priceSnap.data() ?? {};
-    const { jobCount, feeCount } = (0, fixed_price_core_1.fixedPriceProgress)(user, { prices: amounts(saved.prices), fees: amounts(saved.fees) });
+    const { jobCount, feeCount } = (0, fixed_price_core_1.fixedPriceProgress)(user, { prices: (0, fixed_price_core_1.livePrices)(user, saved), fees: amounts(saved.fees) });
     const step = (0, fixed_price_core_1.fixedPriceJobsFor)(user).length === 0
         ? null
         : (0, fixed_price_core_1.missingFixedPriceStep)(jobCount, feeCount)
@@ -214,7 +238,7 @@ async function suggestFixedPriceJobHandler(request) {
     }
     return { ok: true };
 }
-const coverageOf = (user, saved) => (0, fixed_price_core_1.pricedCoverage)(user, { city: saved.city, prices: amounts(saved.prices), fees: amounts(saved.fees), confirmedAtMs: (0, fixed_price_core_1.timeMs)(saved.confirmedAt) }, Date.now());
+const coverageOf = (user, saved) => (0, fixed_price_core_1.pricedCoverage)(user, { city: saved.city, prices: (0, fixed_price_core_1.livePrices)(user, saved), fees: amounts(saved.fees), confirmedAtMs: (0, fixed_price_core_1.timeMs)(saved.confirmedAt) }, Date.now());
 async function openToCustomers() {
     return (await db().collection('system_settings').doc('fixedPrices').get()).data()?.customerOpen === true;
 }
@@ -246,7 +270,7 @@ async function getPublicProviderProfileHandler(request) {
     if (!own && !coverageOf(user, saved))
         throw notFound();
     return {
-        ...(0, fixed_price_core_1.publicProviderProfile)(providerId, user, { city: (0, product_order_core_1.productCity)(saved.city), prices: amounts(saved.prices), fees: amounts(saved.fees) }, config),
+        ...(0, fixed_price_core_1.publicProviderProfile)(providerId, user, { city: (0, product_order_core_1.productCity)(saved.city), prices: (0, fixed_price_core_1.livePrices)(user, saved), fees: amounts(saved.fees) }, config),
         // Tells the usta whether customers see this page yet.
         customerOpen: own ? await openToCustomers() : true,
         order: own ? null : await (0, fixed_price_orders_1.fixedPriceOrderOptions)({ viewer, viewerId: text(request.auth?.uid), user, saved }),
@@ -281,12 +305,15 @@ async function getFixedPriceComparisonHandler(request) {
         && (0, tr_provinces_1.canonicalProvince)(doc.data().city) === city);
     const [config, all] = await Promise.all([
         (0, finance_config_1.readFinanceConfig)(),
-        Promise.all(saved.map(async (doc) => ({
-            providerId: doc.id,
-            user: await loadUser(doc.id),
-            doc: doc.data(),
-            saved: { city, prices: amounts(doc.data().prices), fees: amounts(doc.data().fees) },
-        }))),
+        Promise.all(saved.map(async (doc) => {
+            const user = await loadUser(doc.id);
+            return {
+                providerId: doc.id,
+                user,
+                doc: doc.data(),
+                saved: { city, prices: (0, fixed_price_core_1.livePrices)(user, doc.data()), fees: amounts(doc.data().fees) },
+            };
+        })),
     ]);
     const ustas = all.filter((usta) => coverageOf(usta.user, usta.doc) !== null);
     if (!jobId) {
@@ -347,7 +374,7 @@ async function listProviderFixedPricesHandler(request) {
         const doc = savedById.get(uid);
         const entry = (0, fixed_price_core_1.fixedPriceEntry)(uid, user, doc ? {
             city: doc.city,
-            prices: amounts(doc.prices),
+            prices: (0, fixed_price_core_1.livePrices)(user, doc),
             fees: amounts(doc.fees),
             confirmedAtMs: (0, fixed_price_core_1.timeMs)(doc.confirmedAt),
         } : null, {

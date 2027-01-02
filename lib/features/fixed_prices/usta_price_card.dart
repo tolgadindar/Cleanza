@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/marketplace/usta_tier.dart';
 import '../../core/theme/app_theme.dart';
 import '../products/product_marketplace_models.dart' show formatTry;
 import '../products/widgets/product_ui.dart';
@@ -72,6 +73,7 @@ class DistrictUstaCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(usta.name, style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700)),
+                      UstaTierBadge(usta.tier),
                       mutedText(usta.services.join(' · ')),
                       ProviderReviewSummary(providerId: usta.providerId),
                     ],

@@ -1044,7 +1044,7 @@ class _ProviderInterviewScreenState
           _buildInfoPanel(
             colorScheme,
             'Başvurun ön incelemeye alınır. Cleanza yetkilisi seninle iletişime geçip hesabını onaylar. '
-            'Teklif verebilmek ve Rozetli Usta olabilmek için gereken belgeleri (kimlik, adres, adli sicil ve varsa kategoriye özel belgeler) '
+            'Teklif verebilmek için gereken belgeleri (kimlik, adres, adli sicil ve varsa kategoriye özel belgeler) '
             'istediğin zaman profilindeki "Belgelerim" bölümünden yükleyebilirsin.',
           ),
           SizedBox(height: 20.h),

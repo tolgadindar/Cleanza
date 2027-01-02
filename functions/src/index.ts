@@ -63,6 +63,7 @@ import { sendPushToUser } from './notifications/push_provider';
 import { notifyJobStatusStep } from './notifications/job_status_notice';
 import { isCancelledJobStatus } from './marketplace/job_cancelled_statuses';
 import { releaseProviderFromJob } from './marketplace/provider_job_lock';
+import { refreshUstaTierQuietly, ustaTierCron } from './marketplace/usta_tier';
 import { createOfferAdminFinancials } from './pricing/offer_admin_financials';
 import {
   seedSimpleTestAccounts,
@@ -922,6 +923,7 @@ export {
   processPendingProviderApplicationCases,
   providerLeaderboardCron,
   getProviderLeaderboard,
+  ustaTierCron,
   applyLeaderboardRewardsCron,
   settleLeaderboardRebatesCron,
   listPendingLeaderboardRewards,
@@ -1369,6 +1371,10 @@ export const onJobStatusUpdated = onDocumentUpdated(
       await releaseProviderFromJob(String(providerId), jobId).catch((error) =>
         console.error('PROVIDER_JOB_LOCK_RELEASE_FAILED', { jobId, error }),
       );
+    }
+
+    if (providerId && [normalizedStatus, String(before.status ?? '').trim().toLowerCase()].includes('completed')) {
+      await refreshUstaTierQuietly(providerId);
     }
 
     if (normalizedStatus === 'completed' && String(before.status ?? '').trim().toLowerCase() !== 'completed') {

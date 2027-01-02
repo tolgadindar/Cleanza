@@ -101,6 +101,17 @@ void main() {
       expect(ProviderPermissionResolver.canProposeDiscovery(_discoveryProvider()), isTrue);
     });
 
+    test('only the earned tier reads as a badge, and it grants no right', () {
+      String label(UserModel user) => ProviderPermissionResolver.readableTierLabel(user);
+      final staffSet = _approvedProvider().copyWith(isBadged: true);
+      expect(label(staffSet), 'Onaylı Usta · Acil Müdahale Yetkili');
+      final earned = _approvedProvider().copyWith(ustaTier: 'cleanza_ustasi');
+      expect(label(earned), 'Cleanza Ustası');
+      expect(ProviderPermissionResolver.canHandleEmergency(earned), isFalse);
+      expect(earned.resolvedProviderRoleKey, _approvedProvider().resolvedProviderRoleKey);
+      expect(earned.toMap().containsKey('ustaTier'), isFalse);
+    });
+
     test('emergency provider has emergency permission', () {
       final provider = _approvedProvider().copyWith(
         providerTier: ProviderTier.emergency,
@@ -109,7 +120,7 @@ void main() {
       expect(ProviderPermissionResolver.canHandleEmergency(provider), isTrue);
       expect(
         ProviderPermissionResolver.readableTierLabel(provider),
-        'Rozetli Usta · Acil Müdahale Yetkili',
+        'Onaylı Usta · Acil Müdahale Yetkili',
       );
     });
   });

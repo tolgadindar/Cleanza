@@ -273,6 +273,7 @@ class _MyFixedPricesScreenState extends ConsumerState<MyFixedPricesScreen> {
             ),
             const SizedBox(height: 16),
           ],
+          if (mine.tier case final tier?) ...[_TierCard(tier: tier), const SizedBox(height: 16)],
           mutedText('Yaptığınız işlere size ödenecek tutarı yazın. Boş bıraktığınız iş listede görünmez. '
               'İstediğiniz zaman değiştirebilirsiniz.'),
           for (final service in mine.services) ...[
@@ -399,6 +400,48 @@ class _MyFixedPricesScreenState extends ConsumerState<MyFixedPricesScreen> {
       ),
     );
   }
+}
+
+/// The usta's tier, what the next one takes and the jobs it opens.
+class _TierCard extends StatelessWidget {
+  const _TierCard({required this.tier});
+  final MyUstaTier tier;
+
+  @override
+  Widget build(BuildContext context) => SectionCard(
+        key: const Key('usta_tier_card'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            titleText('Kademeniz: ${tier.label}'),
+            if (tier.nextLabel != null) ...[
+              const SizedBox(height: 8),
+              mutedText('${tier.nextLabel} olmak için:'),
+              for (final step in tier.steps)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        step.done ? Icons.check_circle : Icons.radio_button_unchecked,
+                        size: 18,
+                        color: AppTheme.accentMustard,
+                        semanticLabel: step.done ? 'Tamam' : 'Eksik',
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(step.text, style: TextStyle(color: AppTheme.textCream))),
+                    ],
+                  ),
+                ),
+            ],
+            for (final group in tier.locked) ...[
+              const SizedBox(height: 12),
+              mutedText('${group.label} olunca fiyat yazabileceğiniz işler: ${group.jobs.join(', ')}'),
+            ],
+          ],
+        ),
+      );
 }
 
 class _JobPriceCard extends StatelessWidget {

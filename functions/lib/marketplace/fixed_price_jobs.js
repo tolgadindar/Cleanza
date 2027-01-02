@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.FIXED_PRICE_JOBS = exports.FIXED_PRICE_SERVICES = void 0;
+exports.FIXED_PRICE_JOBS = exports.LARGE_JOBS = exports.MEDIUM_JOBS = exports.FIXED_PRICE_SERVICES = void 0;
 const job = (id, title, includes, excludes, askBelow = 100, askAbove = 10000) => ({ id, title, includes, excludes, askBelow, askAbove });
 const PAINT_LABOUR = 'Duvar ve tavana iki kat boya, küçük çatlak tamiri, zemin ve eşya örtme. Boş ya da eşyası toplanmış ev.';
 const PAINT_EXCLUDES = 'Rutubet, alçı, kapı ve pencere boyası.';
@@ -203,4 +203,26 @@ const JOBS_BY_SERVICE = {
         job('ev_bakim_kontrolu', 'Ev bakım kontrolü (120 m²’ye kadar)', 'Musluk, sifon, silikon, kapı, pencere ve dolapların gözle kontrolü, eksiklerin fotoğraflı listesi.', 'Onarım, elektrik ve doğal gaz muayenesi, resmî rapor.', 200, 10000),
     ],
 };
-exports.FIXED_PRICE_JOBS = Object.entries(JOBS_BY_SERVICE).flatMap(([serviceId, jobs]) => jobs.map((scoped) => ({ ...scoped, serviceId })));
+/**
+ * Jobs that are not `basit` (owner decision 2 Jan 2027). Every service keeps
+ * simple jobs: a new usta of any trade needs something to start with.
+ */
+exports.MEDIUM_JOBS = [
+    'bos_ev_temizligi_1_1', 'bos_ev_temizligi_2_1', 'bos_ev_temizligi_3_1',
+    'klozet_degisimi', 'lavabo_degisimi', 'eviye_degisimi', 'termosifon', 'makineli_gider_acma', 'su_kacagi_tespiti',
+    'radyator_vanasi',
+    'ray_spot', 'vantilatorlu_avize', 'diafon', 'banyo_aspiratoru',
+    'boya_1_1_iscilik', 'boya_1_1_malzemeli', 'boya_2_1_iscilik', 'boya_2_1_malzemeli', 'duvar_kagidi',
+    'tv_askisi_buyuk', 'gardirop_buyuk', 'gardirop_surgulu', 'dusakabin', 'ankastre_firin', 'davlumbaz',
+    'derz_yenileme', 'laminat_oda',
+    'salon_klima_bakim', 'petek_temizligi_6', 'petek_temizligi_10',
+    'cim_bicme_500', 'bahce_temizligi_250', 'agac_budama',
+    'ispanyolet',
+    'gomme_kilit',
+    'aritma_kurulum',
+];
+exports.LARGE_JOBS = [
+    'boya_3_1_iscilik', 'boya_3_1_malzemeli', 'boya_4_1_iscilik', 'boya_4_1_malzemeli',
+];
+const scopeOf = (id) => exports.LARGE_JOBS.includes(id) ? 'genis' : exports.MEDIUM_JOBS.includes(id) ? 'orta' : 'basit';
+exports.FIXED_PRICE_JOBS = Object.entries(JOBS_BY_SERVICE).flatMap(([serviceId, jobs]) => jobs.map((scoped) => ({ ...scoped, serviceId, scope: scopeOf(scoped.id) })));

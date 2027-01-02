@@ -219,7 +219,7 @@ class _EntryTile extends StatelessWidget {
       child: ExpansionTile(
         shape: const Border(),
         title: Text(entry.name, style: TextStyle(color: AppTheme.textCream, fontWeight: FontWeight.w700)),
-        subtitle: Text('${entry.services.join(', ')}\n${onContacted == null ? entry.summary : entry.callText}', style: muted),
+        subtitle: Text('${entry.services.join(', ')}${entry.tier.isEmpty ? '' : ' · ${entry.tier}'}\n${onContacted == null ? entry.summary : entry.callText}', style: muted),
         trailing: CrmStatusChip(
           label: entry.status.label,
           color: switch (entry.status) {

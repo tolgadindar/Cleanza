@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/marketplace/provider_permission_resolver.dart';
+import '../core/marketplace/usta_tier.dart';
 import '../core/services/service_catalog.dart';
 import '../core/theme/app_theme.dart';
 import '../core/users/contact_text.dart';
@@ -168,17 +168,7 @@ class _Header extends StatelessWidget {
                     const SizedBox(height: 4),
                     ProviderReviewSummary(providerId: provider.uid),
                     if (city.isNotEmpty) mutedText(city),
-                    if (ProviderPermissionResolver.isBadged(provider))
-                      Row(
-                        children: [
-                          Icon(Icons.verified_rounded, size: 18, color: AppTheme.accentMustard),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Rozetli Usta',
-                            style: TextStyle(color: AppTheme.accentMustard, fontWeight: FontWeight.w700),
-                          ),
-                        ],
-                      ),
+                    UstaTierBadge(UstaTier.fromId(provider.ustaTier)),
                   ],
                 ),
               ),

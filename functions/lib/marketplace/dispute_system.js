@@ -34,6 +34,7 @@ const admin_control_center_1 = require("../admin/admin_control_center");
 const staff_permissions_1 = require("../admin/staff_permissions");
 const admin_sdk_1 = require("../test_accounts/admin_sdk");
 const provider_trust_system_1 = require("./provider_trust_system");
+const usta_tier_1 = require("./usta_tier");
 const provider_eligibility_1 = require("./provider_eligibility");
 const dispute_release_holds_1 = require("./dispute_release_holds");
 const dispute_core_1 = require("./dispute_core");
@@ -743,6 +744,7 @@ async function makeDisputeDecisionHandler(request) {
             actorId: ctx.staffId,
         });
     }
+    await (0, usta_tier_1.refreshUstaTierQuietly)((0, dispute_core_1.text)(dispute.providerId));
     await (0, staff_permissions_1.writeStaffAudit)({
         action: 'dispute_decision',
         actorId: ctx.staffId,

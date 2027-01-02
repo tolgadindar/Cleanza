@@ -257,7 +257,8 @@ service cloud.firestore {
         'availableNow', 'emergencyAvailable', 'canHandleDiscoveryJobs', 'canHandleEmergencyJobs',
         'paymentEligible', 'financeProfileEligible', 'invoiceCapable',
         'assistedBookingEnabled', 'isCleanzaInternalTeam', 'internalTeamProvince',
-        'travelCity', 'travelCityAt'
+        'travelCity', 'travelCityAt',
+        'ustaTier', 'ustaTierAt'
       ];
     }
 

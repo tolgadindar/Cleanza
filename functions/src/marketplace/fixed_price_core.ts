@@ -20,6 +20,7 @@ import {
 } from '../pricing/cleanza_pricing';
 import { FIXED_PRICE_JOBS, FIXED_PRICE_SERVICES, FixedPriceJob } from './fixed_price_jobs';
 import { isProviderUserDoc, productDistricts } from './product_order_core';
+import { tierAllows, TIER_LABELS, UstaTier, ustaTierOf } from './usta_tier_core';
 import { isActiveProvider, isApprovedProviderDoc, providerHasAnyCategory } from './provider_match_helpers';
 
 export const MAX_FIXED_PRICE = 500000;
@@ -48,6 +49,36 @@ export function fixedPriceJobsFor(user: Record<string, unknown>): FixedPriceJob[
   const provider = { ...user, uid: '' };
   if (!isProviderUserDoc(user) || !isApprovedProviderDoc(provider)) return [];
   return FIXED_PRICE_JOBS.filter((job) => providerHasAnyCategory(provider, [job.serviceId]));
+}
+
+const amounts = (raw: unknown): Record<string, number> =>
+  Object.fromEntries(Object.entries((raw ?? {}) as Record<string, unknown>).filter((e): e is [string, number] => typeof e[1] === 'number'));
+
+/**
+ * Jobs above the usta's tier that were priced before tiers existed: those
+ * prices stay (owner, 1 Jan 2027). A list without the field is from that time.
+ */
+export function keptJobIds(saved: Record<string, unknown>): string[] {
+  return Array.isArray(saved.keptJobIds)
+    ? saved.keptJobIds.filter((id): id is string => typeof id === 'string')
+    : Object.keys(amounts(saved.prices)).filter((id) => (JOB_BY_ID.get(id)?.scope ?? 'basit') !== 'basit');
+}
+
+/** May this usta have a price for the job: their tier allows it, or the price is from before tiers. */
+export function mayPriceJob(user: Record<string, unknown>, job: FixedPriceJob, kept: readonly string[]): boolean {
+  return tierAllows(ustaTierOf(user), job.scope) || kept.includes(job.id);
+}
+
+/**
+ * The stored prices that count now. Everything that shows, sells or opens a
+ * place by price reads them here, so a lost badge takes its prices off sale.
+ */
+export function livePrices(user: Record<string, unknown>, saved: Record<string, unknown>): Record<string, number> {
+  const kept = keptJobIds(saved);
+  return Object.fromEntries(Object.entries(amounts(saved.prices)).filter(([id]) => {
+    const job = JOB_BY_ID.get(id);
+    return job !== undefined && mayPriceJob(user, job, kept);
+  }));
 }
 
 /**
@@ -162,6 +193,8 @@ export type PublicProviderProfile = {
   photoUrl: string | null;
   rating: number | null;
   reviewCount: number;
+  /** The badge; the first tier has none. */
+  tier: UstaTier;
   city: string;
   services: { serviceId: string; name: string; jobs: { id: string; title: string; includes: string; excludes: string }[] }[];
   /** District -> job id -> customer total for that job alone, service fee included. */
@@ -189,6 +222,7 @@ export function publicProviderProfile(
     photoUrl: photo.startsWith('https://') ? photo : null,
     rating: reviewCount > 0 && rating > 0 && rating <= 5 ? rating : null,
     reviewCount,
+    tier: ustaTierOf(user),
     city: saved.city,
     services: Object.entries(FIXED_PRICE_SERVICES)
       .map(([serviceId, name]) => ({
@@ -258,6 +292,7 @@ export type DistrictUsta = {
   providerId: string;
   name: string;
   photoUrl: string | null;
+  tier: UstaTier;
   services: string[];
   /** Customer totals in this district, each for that job alone. */
   jobs: { title: string; total: number }[];
@@ -281,10 +316,11 @@ export function pricedUstasOf(params: {
     .filter((profile) => profile.services.length > 0);
   const ustas = profiles
     .filter(({ totals }) => totals[district] !== undefined)
-    .map(({ providerId, name, photoUrl, services, totals }) => ({
+    .map(({ providerId, name, photoUrl, tier, services, totals }) => ({
       providerId,
       name,
       photoUrl,
+      tier,
       services: services.map((service) => service.name),
       jobs: services.flatMap((service) => service.jobs).map(({ id, title }) => ({ title, total: totals[district][id] })),
     }))
@@ -295,7 +331,7 @@ export function pricedUstasOf(params: {
 
 export type FixedPriceComparison = {
   /** Ustas with a price for the job who go to the district, lowest total first. */
-  offers: { providerId: string; name: string; photoUrl: string | null; total: number }[];
+  offers: { providerId: string; name: string; photoUrl: string | null; tier: UstaTier; total: number }[];
   /** Other districts of the province where the job has a price; only when `offers` is empty. */
   otherDistricts: string[];
 };
@@ -320,8 +356,8 @@ export function compareFixedPrices(params: {
     .filter(({ profile }) => profile.services.some((service) => service.jobs.some((job) => job.id === jobId)));
   const offers = priced
     .filter(({ profile }) => profile.totals[district] !== undefined)
-    .map(({ profile: { providerId, name, photoUrl, totals } }) => ({
-      providerId, name, photoUrl, total: totals[district][jobId],
+    .map(({ profile: { providerId, name, photoUrl, tier, totals } }) => ({
+      providerId, name, photoUrl, tier, total: totals[district][jobId],
     }))
     .sort((a, b) => a.total - b.total || a.name.localeCompare(b.name, 'tr'));
   const others = new Set(priced.flatMap(({ saved }) => Object.keys(saved.fees)));
@@ -359,6 +395,8 @@ export type FixedPriceEntry = {
   name: string;
   /** Empty when the usta's record names no province. */
   city: string;
+  /** The tier's name as the team reads it. */
+  tier: string;
   services: string[];
   /** ready: has a price and a district; partial: only one of them; none: neither. */
   status: 'ready' | 'partial' | 'none';
@@ -397,6 +435,7 @@ export function fixedPriceEntry(
     name: [text(user.firstName), text(user.lastName)].filter(Boolean).join(' ')
       || text(user.displayName) || text(user.fullName) || text(user.publicDisplayName) || 'İsimsiz usta',
     city: canonicalProvince(saved?.city) ?? canonicalProvince(user.serviceCity) ?? canonicalProvince(user.city) ?? '',
+    tier: TIER_LABELS[ustaTierOf(user)],
     services: [...new Set(jobs.map((job) => FIXED_PRICE_SERVICES[job.serviceId]))],
     status: filled === 2 ? 'ready' : filled === 1 ? 'partial' : 'none',
     stale: filled > 0 && isStalePrice(saved?.confirmedAtMs ?? null, nowMs),

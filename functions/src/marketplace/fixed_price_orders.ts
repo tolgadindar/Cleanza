@@ -27,7 +27,7 @@ import { calculateCleanzaPricing, pricingFieldsForCustomer, readProviderAmountFr
 import { assertUserRateLimit, RATE_LIMITS } from '../security/abuse_rate_limit';
 import { adminFieldValue, adminFirestore } from '../test_accounts/admin_sdk';
 import { resolveCustomerJobCreateSandboxContext } from './customer_job_create_sandbox_context';
-import { fixedPriceCustomerTotal, fixedPriceJobsFor, isStalePrice, publicProviderName, timeMs } from './fixed_price_core';
+import { fixedPriceCustomerTotal, fixedPriceJobsFor, isStalePrice, livePrices, publicProviderName, timeMs } from './fixed_price_core';
 import {
   checkFeeConsent,
   checkOrderAnswers,
@@ -73,7 +73,7 @@ const read = async (collection: string, id: string): Promise<Json> =>
 export async function fixedPriceOrderOptions(params: { viewer: Json; viewerId: string; user: Json; saved: Json }) {
   const { viewer, viewerId, user, saved } = params;
   const settings = await read('system_settings', 'fixedPrices');
-  const prices = numbers(saved.prices);
+  const prices = livePrices(user, saved);
   const jobIds = fixedPriceJobsFor(user).map((job) => job.id).filter((id) => prices[id] !== undefined);
   const viewerIsTest = viewer.isTestAccount === true;
   if (viewerIsTest !== (user.isTestAccount === true) || isStalePrice(timeMs(saved.confirmedAt), Date.now())) return null;
@@ -115,7 +115,7 @@ async function quoteOrder(params: {
     throw new HttpsError('failed-precondition', 'Kendi fiyatınızdan sipariş veremezsiniz.');
   }
   const orderable = new Set(options.jobs.map((job) => job.id));
-  const prices = numbers(saved.prices);
+  const prices = livePrices(usta, saved);
   const fees = numbers(saved.fees);
   const total = items.every(({ job }) => orderable.has(job.id))
     ? fixedPriceCustomerTotal({ prices, fees, jobIds: orderJobIds(items), district })

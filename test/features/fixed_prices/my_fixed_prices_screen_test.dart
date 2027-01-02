@@ -11,8 +11,9 @@ const _jobs = [
 ];
 
 class _FakeService implements FixedPriceService {
-  _FakeService({this.eligible = true, this.failLoad = false, this.accepted = false, this.secondService = false});
+  _FakeService({this.eligible = true, this.failLoad = false, this.accepted = false, this.secondService = false, this.tier});
   final bool secondService;
+  final Map<String, Object?>? tier;
   int seen = 0;
   final bool eligible;
   bool failLoad;
@@ -42,6 +43,7 @@ class _FakeService implements FixedPriceService {
       'fees': {'Buca': 0},
       if (seen > 0) 'activity': {'days': 30, 'seen': seen, 'orders': 0, 'review': true},
       'stale': seen > 0,
+      if (tier != null) 'tier': tier,
       'terms': {
         'version': 'v1',
         'items': ['Kural'],
@@ -96,6 +98,34 @@ void main() {
     expect(parseWholeLira('abc'), isNull);
     expect(customerTotalFor(400), 472);
     expect(customerTotalFor(0), isNull);
+  });
+
+  testWidgets('shows the tier, what the next one takes and the jobs it opens', (tester) async {
+    await _pump(
+      tester,
+      _FakeService(tier: {
+        'id': 'usta',
+        'label': 'Usta',
+        'next': {
+          'label': 'Rozetli Usta',
+          'steps': [
+            {'text': '3 farklı müşterinin işini sorunsuz bitirin (1/3)', 'done': false},
+          ],
+        },
+        'locked': [
+          {'label': 'Rozetli Usta', 'jobs': ['Küvet değişimi']},
+        ],
+      }),
+      const MyFixedPricesScreen(),
+    );
+    expect(find.text('Kademeniz: Usta'), findsOneWidget);
+    expect(find.textContaining('(1/3)'), findsOneWidget);
+    expect(find.text('Rozetli Usta olunca fiyat yazabileceğiniz işler: Küvet değişimi'), findsOneWidget);
+  });
+
+  testWidgets('a server without tiers shows no tier card', (tester) async {
+    await _pump(tester, _FakeService(), const MyFixedPricesScreen());
+    expect(find.byKey(const Key('usta_tier_card')), findsNothing);
   });
 
   testWidgets('shows the saved list, the customer total and the three district states', (tester) async {

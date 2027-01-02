@@ -61,7 +61,7 @@ const read = async (collection, id) => (await db().collection(collection).doc(id
 async function fixedPriceOrderOptions(params) {
     const { viewer, viewerId, user, saved } = params;
     const settings = await read('system_settings', 'fixedPrices');
-    const prices = numbers(saved.prices);
+    const prices = (0, fixed_price_core_1.livePrices)(user, saved);
     const jobIds = (0, fixed_price_core_1.fixedPriceJobsFor)(user).map((job) => job.id).filter((id) => prices[id] !== undefined);
     const viewerIsTest = viewer.isTestAccount === true;
     if (viewerIsTest !== (user.isTestAccount === true) || (0, fixed_price_core_1.isStalePrice)((0, fixed_price_core_1.timeMs)(saved.confirmedAt), Date.now()))
@@ -88,7 +88,7 @@ async function quoteOrder(params) {
         throw new https_1.HttpsError('failed-precondition', 'Kendi fiyatınızdan sipariş veremezsiniz.');
     }
     const orderable = new Set(options.jobs.map((job) => job.id));
-    const prices = numbers(saved.prices);
+    const prices = (0, fixed_price_core_1.livePrices)(usta, saved);
     const fees = numbers(saved.fees);
     const total = items.every(({ job }) => orderable.has(job.id))
         ? (0, fixed_price_core_1.fixedPriceCustomerTotal)({ prices, fees, jobIds: (0, fixed_price_order_core_1.orderJobIds)(items), district })

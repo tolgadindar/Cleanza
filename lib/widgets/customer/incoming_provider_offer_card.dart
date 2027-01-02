@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../core/marketplace/provider_permission_resolver.dart';
+import '../../core/marketplace/usta_tier.dart';
 import '../../core/marketplace/provider_rating_resolver.dart';
 import '../../core/marketplace/provider_summary_builder.dart';
 import '../../core/users/public_display_name.dart';
@@ -122,7 +123,8 @@ class IncomingProviderOfferCard extends ConsumerWidget {
     final specialty = ProviderSummaryBuilder.specialtyTitle(provider);
     final location = ProviderSummaryBuilder.locationLine(provider);
     final roleBadge = ProviderPermissionResolver.readableTierLabel(provider);
-    final isBadged = ProviderPermissionResolver.isBadged(provider);
+    final tier = UstaTier.fromId(provider.ustaTier);
+    final isBadged = tier.badge != null;
     final statusStyle = _statusStyle(status);
 
     return Container(
@@ -139,23 +141,7 @@ class IncomingProviderOfferCard extends ConsumerWidget {
                 spacing: 12,
                 runSpacing: 4,
                 children: [
-                  if (isBadged)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.workspace_premium, color: AppTheme.accentMustard, size: 16),
-                        SizedBox(width: 6.w),
-                        Text(
-                          'Rozetli Usta',
-                          style: TextStyle(
-                            color: AppTheme.accentMustard,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12.sp,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ],
-                    ),
+                  if (isBadged) UstaTierBadge(tier),
                   if (isEquipped)
                     Row(
                       mainAxisSize: MainAxisSize.min,
